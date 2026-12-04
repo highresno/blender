@@ -19,30 +19,61 @@ def _ours_re(delim):
     return re.compile(r"^(?P<root>.*\D)(?P<num>\d{2,})$")
 
 
+TAG_SEP = "@"
+
+
+def split_tag(name):
+    """"Stol_01@Bad" -> ("Stol_01", "Bad"). A leading "@" is not a tag."""
+    at = name.rfind(TAG_SEP)
+    if at <= 0 or at == len(name) - 1:
+        return name, ""
+    return name[:at], name[at + 1:]
+
+
+def with_tag(core, tag):
+    return core + TAG_SEP + tag if tag else core
+
+
+def scene_tag(scene_name):
+    """The tag for a scene: its name, made safe to split again ("A@B.001" -> "A-B_001")."""
+    t = scene_name.replace(TAG_SEP, "-")
+    m = BLENDER_SUFFIX.match(t)
+    if m:
+        t = m.group("base") + "_" + m.group("num")
+    return t
+
+
 class Parser:
     def __init__(self, delim):
         self.delim = delim
         self._ours = _ours_re(delim)
 
     def parse(self, name):
-        """Return (root, kind, number, width). number is None for BARE."""
+        """Return (root, kind, number, width, tag). number is None for BARE; tag is "" if none.
+
+        "Stol_01@Bad.001" -> ("Stol", BLENDER, 1, 0, "Bad"): Blender's suffix wins over ours.
+        """
         m = BLENDER_SUFFIX.match(name)
+        rest = m.group("base") if m else name
+        core, tag = split_tag(rest)
+        o = self._ours.match(core)
         if m:
-            base = m.group("base")
-            o = self._ours.match(base)
-            root = o.group("root") if o else base
-            return root, BLENDER, int(m.group("num")), 0
-        o = self._ours.match(name)
+            return (o.group("root") if o else core), BLENDER, int(m.group("num")), 0, tag
         if o:
             num = o.group("num")
-            return o.group("root"), OURS, int(num), len(num)
-        return name, BARE, None, 0
+            return o.group("root"), OURS, int(num), len(num), tag
+        return core, BARE, None, 0, tag
+
+    def core(self, name):
+        """The name without Blender's suffix and without the scene tag."""
+        m = BLENDER_SUFFIX.match(name)
+        return split_tag(m.group("base") if m else name)[0]
 
     def is_blender_numbered(self, name):
         return BLENDER_SUFFIX.match(name) is not None
 
-    def build(self, root, number, width):
-        return "{}{}{}".format(root, self.delim, str(number).zfill(width))
+    def build(self, root, number, width, tag=""):
+        return "{}{}{}{}".format(root, self.delim, str(number).zfill(width), with_tag("", tag))
 
 
 def _width(max_number, digits, keep_width=0):
@@ -54,20 +85,28 @@ def _width(max_number, digits, keep_width=0):
     return max(int(digits), need)
 
 
-def plan_group(parser, root, members, digits, new_keys=(), renumber=False):
+def plan_group(parser, root, members, digits, new_keys=(), renumber=False, tag="",
+               tagging=False, force=False):
     """Decide the names of one group.
 
     members: list of (key, name), every ID of one type whose name has this root.
     new_keys: keys created just now (they get the highest numbers, in order).
     renumber: close gaps and recompute the width from scratch (the Renumber command).
+    tag: the scene tag every member gets ("" for none).
+    tagging: scene tags are on, so a group of one needs no number ("Stol.001" -> "Stol@Bad").
+    force: number even a group of one (its plain name is taken by something outside the group).
     Returns {key: new_name} for the members whose name changes.
     """
     new_keys = list(new_keys)
     new_order = {k: i for i, k in enumerate(new_keys)}
-    parsed = [(key, name) + parser.parse(name)[1:] for key, name in members]
-    # A single bare name is not a group.
-    if len(parsed) == 1 and parsed[0][2] == BARE:
-        return {}
+    parsed = [(key, name) + parser.parse(name)[1:4] for key, name in members]
+    if len(parsed) == 1 and not force:
+        key, name, kind, num, w = parsed[0]
+        if kind == BARE or tagging:
+            # A group of one keeps its name (with our number, if it has one) and gets the tag.
+            core = parser.build(root, num, w) if kind == OURS else root
+            new = with_tag(core, tag)
+            return {key: new} if new != name else {}
 
     assigned = {}
     if renumber:
@@ -89,7 +128,9 @@ def plan_group(parser, root, members, digits, new_keys=(), renumber=False):
                 keep_width = max(keep_width, w)
             else:
                 rest.append((key, name, kind, num, w))
-        bare = [p for p in rest if p[2] == BARE]
+        # The original (not made just now) comes first, so it gets 01.
+        bare = sorted((p for p in rest if p[2] == BARE),
+                      key=lambda p: (p[0] in new_order, new_order.get(p[0], 0)))
         others = [p for p in rest if p[2] != BARE]
         nxt = max(used, default=0)
         for p in bare:
@@ -111,7 +152,7 @@ def plan_group(parser, root, members, digits, new_keys=(), renumber=False):
     names = dict(members)
     out = {}
     for key, num in assigned.items():
-        new = parser.build(root, num, width)
+        new = parser.build(root, num, width, tag)
         if new != names[key]:
             out[key] = new
     return out

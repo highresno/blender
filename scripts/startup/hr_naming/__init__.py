@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: Magnus's duplicate names. Copies are numbered Stol_01, Stol_02 (the original too) instead of
 # Stol, Stol.001; the width grows for the whole group (01, 001, 0001) or is fixed. Object data
-# follows its object's name. Settings: Preferences › Editing › Duplicate Names.
+# follows its object's name. Scene tags: what is in one scene is named "Stol_01@Bad", so full
+# scene copies need no numbers; the Outliner (outliner_draw.cc, fork) hides or greys the tag.
+# Settings: Preferences › Editing › Duplicate Names.
 # See UPSTREAM.md › Local changes › Duplicate names.
 
 import json
@@ -27,6 +29,8 @@ CATEGORIES = {
               "linestyles", "cache_files", "movieclips", "masks", "sounds", "fonts"),
 }
 DATA_ATTRS = set(CATEGORIES["data"])
+# Data-blocks that belong to a scene and get its tag ("Stol_01@Bad").
+TAG_ATTRS = {"objects", "collections", "materials", "worlds"} | DATA_ATTRS
 # Objects first, so object data can take its object's name before data is numbered on its own.
 ORDER = ("objects", "collections", "data", "materials", "other")
 
@@ -35,6 +39,7 @@ DEFAULTS = {
     "delimiter": "_",
     "digits": "AUTO",
     "data_follows_object": True,
+    "scene_tags": True,
     "objects": True,
     "collections": True,
     "data": True,
@@ -121,6 +126,11 @@ class HR_NamingProps(PropertyGroup):
     data_follows_object: _bool("data_follows_object", "Data Follows Object",
                                "Object data (mesh, camera, light ...) used by one object gets "
                                "the object's name")
+    scene_tags: _bool("scene_tags", "Scene Tags",
+                      "Objects, collections, object data, materials and worlds that are in one "
+                      "scene get its name as a tag (Chair_01@Kitchen). The Outliner hides the tag "
+                      "in that scene and shows it grey elsewhere, so full scene copies need no "
+                      "numbers")
     objects: _bool("objects", "Objects", "Number duplicated objects")
     collections: _bool("collections", "Collections", "Number duplicated collections")
     data: _bool("data", "Object Data", "Number duplicated meshes, cameras, lights and other data")
@@ -140,6 +150,12 @@ class _S:
     busy = False
     batches = []     # [{(attr, uid): old_name}] for undo/redo chaining
     chain = None     # "undo" / "redo" waiting in a timer
+    signature = ()   # scene_signature() at the last snapshot
+    owners = {}      # session_uid -> owning scene session_uid at the last snapshot
+    tags = {}        # scene session_uid -> tag at the last snapshot
+    retry = []       # (attr, uid) whose new name was taken; numbered on the next tick
+    retried = set()
+    tag_all = False  # tag everything on the next tick (new file, or the Tag All command)
     ready = False    # a snapshot exists (bpy.data is not readable while startup scripts load)
 
 
@@ -171,6 +187,54 @@ def eligible(id_):
             and not id_.is_embedded_data)
 
 
+def tagging():
+    return SETTINGS["scene_tags"]
+
+
+def scene_signature():
+    """Changes when objects or collections move between scenes, or a scene is renamed."""
+    out = []
+    for sc in bpy.data.scenes:
+        out.append((sc.session_uid, sc.name, len(sc.objects),
+                    len(sc.collection.children_recursive),
+                    sc.world.session_uid if sc.world else 0))
+    return tuple(out)
+
+
+def compute_owners():
+    """{session_uid: scene session_uid} for every data-block that is in exactly one scene.
+    Data used by several scenes (or none) has no owner and gets no tag."""
+    found = {}
+
+    def add(uid, sc):
+        found.setdefault(uid, set()).add(sc)
+
+    for sc in bpy.data.scenes:
+        su = sc.session_uid
+        for ob in sc.objects:
+            add(ob.session_uid, su)
+        for col in sc.collection.children_recursive:
+            add(col.session_uid, su)
+        if sc.world:
+            add(sc.world.session_uid, su)
+    for ob in bpy.data.objects:
+        scenes = found.get(ob.session_uid)
+        if not scenes:
+            continue
+        if ob.data is not None:
+            for su in scenes:
+                add(ob.data.session_uid, su)
+        for slot in ob.material_slots:
+            if slot.material is not None:
+                for su in scenes:
+                    add(slot.material.session_uid, su)
+    return {uid: next(iter(s)) for uid, s in found.items() if len(s) == 1}
+
+
+def scene_tags():
+    return {sc.session_uid: rules.scene_tag(sc.name) for sc in bpy.data.scenes}
+
+
 def snapshot():
     """Remember what exists now, without renaming anything (file load, undo, settings change)."""
     S.known.clear()
@@ -186,6 +250,9 @@ def snapshot():
             for i in coll:
                 S.names[(attr, i.session_uid)] = i.name
             S.counts[attr] = len(coll)
+    S.signature = scene_signature()
+    S.owners = compute_owners() if tagging() else {}
+    S.tags = scene_tags()
     S.ready = True
 
 
@@ -193,7 +260,9 @@ def snapshot():
 # Renaming
 
 def _apply(coll, changes):
-    """Rename IDs of one collection without collisions: {id: new_name}. Returns {id: old_name}."""
+    """Rename IDs of one collection without collisions: {id: new_name}. Returns {id: old_name}.
+    An ID whose new name is taken by something outside `changes` gets Blender's .001; it is
+    queued for another round."""
     old = {}
     for id_, new in changes.items():
         if id_.name != new:
@@ -203,30 +272,52 @@ def _apply(coll, changes):
         id_.name = "~hr_tmp_{}".format(id_.session_uid)
     for id_, name in old.items():
         id_.name = changes[id_]
+        if id_.name != changes[id_] and id_.session_uid not in S.retried:
+            S.retried.add(id_.session_uid)
+            S.retry.append((_ID_TYPE_ATTR.get(id_.id_type), id_.session_uid))
     return old
 
 
-def _groups_for(attr, candidates, parser, digits, renumber=False):
-    """candidates: IDs of one collection to (re)number. Returns {id: old_name}."""
+def _groups_for(attr, candidates, parser, digits, renumber=False, owners=None, tags=None):
+    """(Re)number the groups the candidates belong to. A group is all data-blocks of one type with
+    the same root name and the same scene tag. Returns {id: old_name}."""
     coll = getattr(bpy.data, attr)
-    roots = {}
+    use_tags = owners is not None and attr in TAG_ATTRS
+
+    def tag_of(id_, parsed_tag):
+        if use_tags:
+            su = owners.get(id_.session_uid)
+            return tags.get(su, "") if su is not None else ""
+        return parsed_tag
+
+    keys = {}
     for id_ in candidates:
-        root = parser.parse(id_.name)[0]
-        roots.setdefault(root, []).append(id_)
-    if not roots:
+        root, _k, _n, _w, ptag = parser.parse(id_.name)
+        keys.setdefault((root, tag_of(id_, ptag)), []).append(id_)
+    if not keys:
         return {}
-    by_root = {r: [] for r in roots}
+    groups = {k: [] for k in keys}
     for id_ in coll:
         if not eligible(id_):
             continue
-        r = parser.parse(id_.name)[0]
-        if r in by_root:
-            by_root[r].append(id_)
+        root, _k, _n, _w, ptag = parser.parse(id_.name)
+        k = (root, tag_of(id_, ptag))
+        if k in groups:
+            groups[k].append(id_)
     changes = {}
-    for root, members in by_root.items():
+    for (root, tag), members in groups.items():
         by_uid = {m.session_uid: m for m in members}
+        args = dict(new_keys=[c.session_uid for c in keys[(root, tag)]], renumber=renumber,
+                    tag=tag, tagging=use_tags)
         plan = rules.plan_group(parser, root, [(m.session_uid, m.name) for m in members], digits,
-                                new_keys=[c.session_uid for c in roots[root]], renumber=renumber)
+                                **args)
+        # A group of one whose clean name is taken outside the group gets a number instead.
+        if len(members) == 1 and plan:
+            (uid, new), = plan.items()
+            other = coll.get(new)
+            if other is not None and other.session_uid != uid and other not in changes:
+                plan = rules.plan_group(parser, root, [(uid, members[0].name)], digits,
+                                        force=True, **args)
         for uid, new in plan.items():
             changes[by_uid[uid]] = new
     return _apply(coll, changes)
@@ -260,52 +351,96 @@ def _follow_data(objects):
     return old
 
 
-def process(renumber_ids=None):
-    """Number what is new since the last snapshot (or renumber the given IDs).
-    Returns {(attr, uid): old_name} for everything renamed."""
+def process(renumber_ids=None, tag_all=False):
+    """Number and tag what is new or changed since the last snapshot (or renumber the given IDs,
+    or tag everything with tag_all). Returns {(attr, uid): old_name} for everything renamed."""
     if S.busy:
         return {}
     S.busy = True
-    dirty = renumber_ids is not None or bool(S.renamed)
+    dirty = renumber_ids is not None or tag_all or bool(S.renamed) or bool(S.retry)
     try:
         parser = rules.Parser(SETTINGS["delimiter"])
         digits = SETTINGS["digits"]
         renamed = {}
         touched_objects = []
-        renamed_uids = {}
-        for attr, uid in S.renamed:
-            renamed_uids.setdefault(attr, set()).add(uid)
+        want_uids = {}
+        for attr, uid in S.renamed + S.retry:
+            want_uids.setdefault(attr, set()).add(uid)
         S.renamed.clear()
+        S.retry.clear()
 
-        for attr in active_attrs():
+        use_tags = tagging()
+        sig = scene_signature() if use_tags else S.signature
+        owners = tags = None
+        moved = set()
+        if use_tags:
+            counts_changed = any(len(getattr(bpy.data, a, ())) != S.counts.get(a, 0)
+                                 for a in TAG_ATTRS if hasattr(bpy.data, a))
+            if tag_all or sig != S.signature or counts_changed or want_uids or renumber_ids:
+                dirty = True
+                owners = compute_owners()
+                tags = scene_tags()
+                for uid in set(owners) | set(S.owners):
+                    if owners.get(uid) != S.owners.get(uid):
+                        moved.add(uid)
+                renamed_scenes = {su for su, t in tags.items() if S.tags.get(su, t) != t}
+                if renamed_scenes:
+                    moved |= {uid for uid, su in owners.items() if su in renamed_scenes}
+            else:
+                owners = S.owners
+                tags = S.tags
+
+        # Scenes first: their names are the tags.
+        attrs = list(active_attrs())
+        if "scenes" in attrs:
+            attrs.remove("scenes")
+            attrs.insert(0, "scenes")
+        for attr in attrs:
             coll = getattr(bpy.data, attr)
+            in_tags = use_tags and attr in TAG_ATTRS
             if renumber_ids is not None:
                 candidates = [i for i in renumber_ids.get(attr, ()) if eligible(i)]
                 if not candidates:
                     continue
             else:
-                want = renamed_uids.get(attr, set())
-                if len(coll) == S.counts.get(attr, 0) and not want:
-                    continue
-                dirty = True
+                want = want_uids.get(attr, set())
+                if attr == "scenes" and len(coll) != S.counts.get(attr, 0):
+                    dirty = True
                 known = S.known.get(attr, set())
-                fresh = [i for i in coll
-                         if (i.session_uid not in known or i.session_uid in want) and eligible(i)]
-                candidates = [i for i in fresh if parser.is_blender_numbered(i.name)]
-                # A new "Cube" while Cube_01 and Cube_02 exist joins that group as Cube_03.
-                bare = [i for i in fresh if i.session_uid not in known
-                        and parser.parse(i.name)[1] == rules.BARE]
-                if bare:
-                    groups = {parser.parse(i.name)[0] for i in coll
-                              if parser.parse(i.name)[1] == rules.OURS}
-                    candidates += [i for i in bare if i.name in groups]
+                if tag_all and in_tags:
+                    fresh = [i for i in coll if eligible(i)]
+                elif len(coll) == S.counts.get(attr, 0) and not want and not (in_tags and moved):
+                    continue
+                else:
+                    dirty = True
+                    fresh = [i for i in coll if eligible(i) and (
+                        i.session_uid not in known or i.session_uid in want
+                        or (in_tags and i.session_uid in moved))]
+                if in_tags:
+                    # With scene tags every new, renamed or moved data-block is looked at.
+                    candidates = fresh
+                else:
+                    candidates = [i for i in fresh if parser.is_blender_numbered(i.name)]
+                    # A new "Cube" while Cube_01 and Cube_02 exist joins that group as Cube_03.
+                    bare = [i for i in fresh if i.session_uid not in known
+                            and parser.parse(i.name)[1] == rules.BARE]
+                    if bare:
+                        groups = {parser.parse(i.name)[0] for i in coll
+                                  if parser.parse(i.name)[1] == rules.OURS}
+                        candidates += [i for i in bare if parser.parse(i.name)[0] in groups]
             if candidates:
                 old = _groups_for(attr, candidates, parser, digits,
-                                  renumber=renumber_ids is not None)
+                                  renumber=renumber_ids is not None,
+                                  owners=owners if in_tags else None, tags=tags)
                 for id_, name in old.items():
                     renamed[(attr, id_.session_uid)] = name
                     if attr == "objects":
                         touched_objects.append(id_)
+                if attr == "scenes" and old and use_tags:
+                    new_tags = scene_tags()
+                    changed = {su for su, t in new_tags.items() if tags.get(su) != t}
+                    tags = new_tags
+                    moved |= {uid for uid, su in owners.items() if su in changed}
             if attr == "objects" and SETTINGS["data_follows_object"]:
                 known = S.known.get(attr, set())
                 new_obs = [o for o in coll if o.session_uid not in known]
@@ -376,7 +511,10 @@ def _on_redo(*_args):
 @persistent
 def _on_load(*_args):
     S.batches.clear()
+    S.retried.clear()
     snapshot()
+    # A new file (File > New, or the startup file) gets its tags at once.
+    S.tag_all = not bpy.data.filepath
 
 
 @persistent
@@ -391,6 +529,16 @@ def _on_depsgraph(scene, depsgraph):
         attr = _ID_TYPE_ATTR.get(id_.id_type)
         # Only names that changed since the last snapshot (an old "Foo.001" that moves is left).
         if attr and S.names.get((attr, id_.session_uid)) != id_.name:
+            S.renamed.append((attr, id_.session_uid))
+    # With scene tags, any rename counts (a name typed without its tag gets it back).
+    if not SETTINGS["scene_tags"]:
+        return
+    for u in depsgraph.updates:
+        id_ = u.id.original if u.id else None
+        if id_ is None or rules.BLENDER_SUFFIX.match(id_.name):
+            continue
+        attr = _ID_TYPE_ATTR.get(id_.id_type)
+        if attr in TAG_ATTRS and S.names.get((attr, id_.session_uid)) not in (None, id_.name):
             S.renamed.append((attr, id_.session_uid))
 
 
@@ -411,10 +559,12 @@ def tick():
     try:
         if not S.ready:
             snapshot()
+            S.tag_all = not bpy.data.filepath
             return 0.25
         if _modal_running():
             return 0.2
-        renamed = process()
+        tag_all, S.tag_all = S.tag_all and tagging(), False
+        renamed = process(tag_all=tag_all)
     except Exception as ex:  # never let the timer die
         print("hr_naming:", ex)
         return 1.0
@@ -462,6 +612,49 @@ class HR_NAMING_OT_renumber(Operator):
         return {'FINISHED'}
 
 
+class HR_NAMING_OT_tag_all(Operator):
+    """Give every data-block in this file its scene tag and number duplicates within each scene"""
+    bl_idname = "hr_naming.tag_all"
+    bl_label = "Tag All Names in File"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return tagging()
+
+    def execute(self, context):
+        renamed = process(tag_all=True)
+        self.report({'INFO'}, "Renamed {} item{}".format(len(renamed), "" if len(renamed) == 1 else "s"))
+        return {'FINISHED'}
+
+
+class HR_NAMING_OT_strip_tags(Operator):
+    """Turn Scene Tags off and remove the "@Scene" tag from every name in this file"""
+    bl_idname = "hr_naming.strip_tags"
+    bl_label = "Remove Scene Tags from File"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        SETTINGS["scene_tags"] = False
+        save_settings()
+        count = 0
+        S.busy = True
+        try:
+            for attr in TAG_ATTRS:
+                for id_ in getattr(bpy.data, attr, ()):
+                    if not eligible(id_):
+                        continue
+                    core, tag = rules.split_tag(id_.name)
+                    if tag:
+                        id_.name = core  # a clash gets Blender's .001
+                        count += 1
+        finally:
+            S.busy = False
+            snapshot()
+        self.report({'INFO'}, "Removed {} tag{}".format(count, "" if count == 1 else "s"))
+        return {'FINISHED'}
+
+
 class USERPREF_PT_hr_naming(Panel):
     bl_space_type = 'PREFERENCES'
     bl_region_type = 'WINDOW'
@@ -489,6 +682,12 @@ class USERPREF_PT_hr_naming(Panel):
         col.separator()
         col.prop(p, "data_follows_object")
         col.separator()
+        col.prop(p, "scene_tags")
+        row = col.row()
+        row.active = p.scene_tags
+        row.operator(HR_NAMING_OT_tag_all.bl_idname)
+        col.operator(HR_NAMING_OT_strip_tags.bl_idname)
+        col.separator()
         sub = col.column(heading="Number")
         sub.prop(p, "objects")
         sub.prop(p, "collections")
@@ -505,7 +704,8 @@ def draw_menu(self, context):
 MENUS = ("OUTLINER_MT_object", "OUTLINER_MT_collection", "OUTLINER_MT_context_menu",
          "OUTLINER_MT_id_data")
 
-classes = (HR_NamingProps, HR_NAMING_OT_renumber, USERPREF_PT_hr_naming)
+classes = (HR_NamingProps, HR_NAMING_OT_renumber, HR_NAMING_OT_tag_all, HR_NAMING_OT_strip_tags,
+           USERPREF_PT_hr_naming)
 
 HANDLERS = (
     ("load_post", _on_load),

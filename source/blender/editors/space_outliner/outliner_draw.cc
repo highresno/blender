@@ -3337,6 +3337,23 @@ static void outliner_draw_tree_element(ui::Block *block,
     }
     GPU_blend(GPU_BLEND_NONE);
 
+    /* fork: scene tag of hr_naming. An ID named "Chair_01@Kitchen" draws as "Chair_01" in the
+     * scene Kitchen and as "Chair_01" plus a grey "@Kitchen" elsewhere. */
+    const char *hr_name = te->name;
+    const char *hr_tag = nullptr;
+    char hr_base[MAX_ID_NAME];
+    if (tselem->id && ELEM(tselem->type, TSE_SOME_ID, TSE_LAYER_COLLECTION)) {
+      const char *at = strrchr(te->name, '@');
+      if (at && at != te->name && at[1] != '\0' && size_t(at - te->name) < sizeof(hr_base)) {
+        BLI_strncpy(hr_base, te->name, size_t(at - te->name) + 1);
+        hr_name = hr_base;
+        if (!(tvc.scene && STREQ(at + 1, tvc.scene->id.name + 2))) {
+          hr_tag = at;
+        }
+      }
+    }
+    /* fork: end. */
+
     /* Name. */
     if ((tselem->flag & TSE_TEXTBUT) == 0) {
       if (ELEM(tselem->type, TSE_RNA_PROPERTY, TSE_RNA_ARRAY_ELEM)) {
@@ -3344,10 +3361,22 @@ static void outliner_draw_tree_element(ui::Block *block,
         text_color[3] = 255;
       }
       text_color[3] *= alpha_fac;
-      ui::fontstyle_draw_simple(fstyle, startx + offsx, *starty + 5 * ufac, te->name, text_color);
+      /* fork: draw the name without its tag, then the tag in grey (hr_naming). */
+      ui::fontstyle_draw_simple(fstyle, startx + offsx, *starty + 5 * ufac, hr_name, text_color);
+      if (hr_tag) {
+        const uchar tag_color[4] = {
+            text_color[0], text_color[1], text_color[2], uchar(text_color[3] / 2)};
+        ui::fontstyle_draw_simple(fstyle,
+                                  startx + offsx + ui::fontstyle_string_width(fstyle, hr_name),
+                                  *starty + 5 * ufac,
+                                  hr_tag,
+                                  tag_color);
+      }
     }
 
-    offsx += int(UI_UNIT_X + ui::fontstyle_string_width(fstyle, te->name));
+    /* fork: width of the name as drawn (hr_naming). */
+    offsx += int(UI_UNIT_X + ui::fontstyle_string_width(fstyle, hr_name) +
+                 (hr_tag ? ui::fontstyle_string_width(fstyle, hr_tag) : 0));
 
     /* Closed item, we draw the icons, not when it's a scene, or master-server list though. */
     if (!TSELEM_OPEN(tselem, space_outliner)) {

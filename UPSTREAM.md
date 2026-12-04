@@ -97,29 +97,43 @@ the same commit. Format:
 - What: copies are numbered `Name_01`, `Name_02` (the original too) instead of `Name`,
   `Name.001`. Auto digits grow for the whole group (01 under 10, 001 from 10, 0001 from 100) or
   are fixed (01/001/0001); the delimiter is a setting. Object data used by one object gets the
-  object's name. "Renumber" in the Outliner context menus closes gaps. Settings in Preferences ›
-  Editing › Duplicate Names (stored in `<config>/hr_naming.json`, per channel). Linked, override
-  and asset data-blocks and names typed by hand are never touched; old files are left as they
-  are until something in them is copied. The renaming is its own undo step, and undo/redo step
-  over the in-between `.001` state.
-- Why: Magnus hates `.001` names; he wants sortable, evenly padded numbers. Phase 2 (planned)
-  adds a scene tag (`Name_01@Scene`, grey in the Outliner) so full scene copies do not need
-  numbers at all. Plan: https://claude.ai/artifact/M3PqBcTk6mYVVosE71DZgs
+  object's name. "Renumber" in the Outliner context menus closes gaps. Linked, override and asset
+  data-blocks and names typed by hand are never touched; old files are left as they are until
+  something in them is copied, moved or renamed. The renaming is its own undo step, and
+  undo/redo step over the in-between `.001` state.
+  Scene tags (phase 2): objects, collections, object data, materials and worlds that are in
+  exactly one scene are named `Name_01@Scene` (data in several scenes gets no tag). Numbers are
+  counted per scene, so a full scene copy needs none. Renaming a scene renames its tags; moving
+  an object to another scene retags it; typing a name without the tag gets it back. New files get
+  tags at once; old files with "Tag All Names in File". The Outliner hides the tag in the scene
+  it belongs to and draws it grey elsewhere. Other places (Properties, viewport text, exporters)
+  show the full name.
+- Why: Magnus hates `.001` names and wants sortable, evenly padded numbers, and full scene copies
+  without numbers everywhere. Plan: https://claude.ai/artifact/M3PqBcTk6mYVVosE71DZgs
 - Files: `scripts/startup/hr_naming/` (new Python package: `__init__.py` handlers, timer,
-  operator, preferences panel; `rules.py` naming rules without bpy). No upstream file is edited;
-  Blender's own unique-name code (`main_namemap.cc`) still produces `.001`, which is renamed right
-  after.
-- On sync: check that `Window.modal_operators`, `ID.session_uid`, the `undo_post`/`redo_post`/
-  `depsgraph_update_post` handlers and the Outliner menus `OUTLINER_MT_object`,
-  `OUTLINER_MT_collection`, `OUTLINER_MT_context_menu`, `OUTLINER_MT_id_data` still exist. If
-  upstream changes the `.001` format (`id_name_final_build`), update `BLENDER_SUFFIX` in `rules.py`.
-- Commits: `3fa46eed` (phase 1, numbering), and this entry's own updates.
-- Settings: `<config>/hr_naming.json` in each channel's user folder (Experimental:
-  `%LOCALAPPDATA%\BlenderHR\data\experimental\<version>\config`, Stable: the normal Blender
-  config folder). Nothing is written to .blend files except the names themselves.
-- Remove: delete `scripts/startup/hr_naming/` and this entry in one commit; no upstream file needs
-  restoring. Optionally delete `hr_naming.json` from both config folders. Names already given
-  (`Name_01`) stay in saved files; they are plain names that normal Blender reads as they are.
+  operators, preferences panel; `rules.py` naming rules without bpy).
+  `source/blender/editors/space_outliner/outliner_draw.cc`: one `/* fork: */` block in
+  `outliner_draw_tree_element()` ("Name." section) that splits the name at the last `@`.
+  Blender's own unique-name code (`main_namemap.cc`) is unchanged and still makes `.001`, which
+  is renamed right after.
+- Settings: Preferences › Editing › Duplicate Names (Number Duplicates, Delimiter, Digits, Data
+  Follows Object, Scene Tags, which kinds of data), stored in `<config>/hr_naming.json` in each
+  channel's user folder (Experimental: `%LOCALAPPDATA%\BlenderHR\data\experimental\<version>\config`,
+  Stable: the normal Blender config folder). Nothing is written to .blend files except the names.
+- Commits: `3fa46eed` (phase 1, numbering), `9a2dfabc` (removal notes), phase 2 (scene tags, the
+  commit that adds this line), and later updates of this entry.
+- On sync: check that `Window.modal_operators`, `ID.session_uid`, `Scene.objects`,
+  `Collection.children_recursive`, the `undo_post`/`redo_post`/`depsgraph_update_post`/`load_post`
+  handlers and the Outliner menus `OUTLINER_MT_object`, `OUTLINER_MT_collection`,
+  `OUTLINER_MT_context_menu`, `OUTLINER_MT_id_data` still exist. If upstream changes the `.001`
+  format (`id_name_final_build`), update `BLENDER_SUFFIX` in `rules.py`. If upstream reworks the
+  name drawing in `outliner_draw.cc`, move the fork block to where `te->name` is drawn and measured.
+- Remove: first run "Remove Scene Tags from File" (Preferences › Editing › Duplicate Names) in
+  files that should lose their tags (a clash becomes Blender's `.001`). Then, in one commit,
+  delete `scripts/startup/hr_naming/`, restore the `/* fork: */` block in `outliner_draw.cc` to
+  upstream's version of the file (the block is the only fork change in it),
+  and delete this entry. Optionally delete `hr_naming.json` from both config folders. Names
+  already given (`Name_01`, `Name@Scene`) stay in saved files as plain names normal Blender reads.
 
 ### Straighten links (since 2026-12-04)
 - What: "Straighten Links" in the node editor (Shift+E, Node menu, right-click menu) moves nodes
