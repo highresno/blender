@@ -11,6 +11,8 @@
 # launcher, and keeps your channel and settings. Works in Windows PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'
+$SetupVersion = '2026-12-04.4'
+Write-Host "Blender Brew setup $SetupVersion" -ForegroundColor DarkGray
 $Repo = 'https://github.com/highresno/blender'
 
 $HrHome = Join-Path $env:LOCALAPPDATA 'BlenderBrew'
@@ -35,6 +37,24 @@ function Have([string]$Tool) { [bool](Get-Command $Tool -ErrorAction SilentlyCon
 
 # The make.bat argument for the Visual Studio with C++ tools on this PC: "2022", or "2022b" for
 # the Build Tools (make.bat only finds those when told). $null when there is none.
+# Printed when a make.bat step fails, so the error says what this PC has.
+function Show-Diagnostics {
+  Write-Host '---- diagnostics (send this to the AI) ----' -ForegroundColor Yellow
+  Write-Host "setup $SetupVersion, VS argument: '$vs'"
+  $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+  if (Test-Path $vswhere) {
+    & $vswhere -all -prerelease -products * -format text |
+      Select-String -Pattern '^(instanceId|installationPath|installationVersion|productId|isComplete|catalog_productLineVersion):'
+    Write-Host '-- with C++ tools (VC.Tools.x86.x64):'
+    & $vswhere -all -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+  } else { Write-Host "vswhere not found: $vswhere" }
+  foreach ($t in @('git', 'cmake', 'ninja', 'sccache')) {
+    $c = Get-Command $t -ErrorAction SilentlyContinue
+    Write-Host ("{0}: {1}" -f $t, $(if ($c) { $c.Source } else { 'missing' }))
+  }
+  Write-Host '-------------------------------------------' -ForegroundColor Yellow
+}
+
 function Find-VS {
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
   if (-not (Test-Path $vswhere)) { return $null }
@@ -158,11 +178,11 @@ Push-Location $Src
 try {
   # "y": Blender asks once whether to download the libraries.
   'y' | cmd /c make.bat update $vs
-  if ($LASTEXITCODE -ne 0) { throw 'make update failed' }
+  if ($LASTEXITCODE -ne 0) { Show-Diagnostics; 'y' | cmd /c make.bat update $vs verbose; throw 'make update failed' }
 
   Step "Building $($Sha.Substring(0,7)) (the first build takes 30-90 minutes; later ones only build what changed)"
   cmd /c make.bat ninja sccache $vs builddir $Build
-  if ($LASTEXITCODE -ne 0) { throw "the build failed (see the output above)" }
+  if ($LASTEXITCODE -ne 0) { Show-Diagnostics; throw "the build failed (see the output above)" }
 } finally { Pop-Location }
 
 Step 'Installing'
