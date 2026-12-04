@@ -52,10 +52,11 @@ The round button at the right end of the top bar opens the Updates popover. Two 
   helper puts the previous build back, starts it, and flags the commit. A failed build or a crash
   is reported as a GitHub issue in `highresno/blender` (with the log, through `gh`), where the AI
   reads it. A failed build leaves the running version alone.
-- Each channel has its own settings: Stable uses Blender's normal folder
-  (`%APPDATA%\Blender Foundation\Blender\<version>`), Experimental
-  `%LOCALAPPDATA%\BlenderHR\data\experimental` (through `BLENDER_USER_RESOURCES`), copied from
-  Stable at its first start. Experimental never writes to Stable's settings.
+- Each channel has its own settings folder (through `BLENDER_USER_RESOURCES`):
+  `%LOCALAPPDATA%\BlenderHR\data\stable` and `...\data\experimental`. Stable starts as a copy of
+  the official Blender's settings (`%APPDATA%\Blender Foundation\Blender\<version>`, read once),
+  Experimental as a copy of Stable's. Magnus also runs the official Blender 5.3: never write to its
+  settings, shortcuts or file associations. Experimental never writes to Stable's settings.
 - "Update history" at the bottom of the popover lists every installed update.
 
 Code: `scripts/startup/hr_update/` (engine, popover, top bar button; Python, active only when
@@ -66,8 +67,8 @@ swap helper), `scripts/fork/setup.ps1` (one-time setup).
 
 `%LOCALAPPDATA%\BlenderHR` (or `C:\BlenderHR` if that path has a space): `src\` (the checkout the
 button builds; never edit it), `build\` (ninja build folder and cache), `app\current\`,
-`app\previous\`, `app\staged\`, `hr.ps1` (the Start menu and desktop shortcut "Blender" runs it),
-`state.json`, `health\`, `logs\`, `data\experimental\`.
+`app\previous\`, `app\staged\`, `hr.ps1` (the Start menu and desktop shortcut "Blender HR" runs
+it), `state.json`, `health\`, `logs\`, `data\stable\`, `data\experimental\`.
 
 One-time setup, or to refresh the launcher (PowerShell):
 

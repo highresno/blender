@@ -6,7 +6,7 @@
 # Blender's build does not allow): a checkout of the repository, the build folder (ninja +
 # sccache, so later builds only compile what changed), the installed build and the launcher.
 # Installs missing build tools with winget (Visual Studio 2022 Build Tools with C++, CMake, Ninja,
-# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "Blender" to the
+# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "Blender HR" to the
 # Start menu and the desktop. Safe to run again: it rebuilds incrementally and refreshes the
 # launcher, and keeps your channel and settings. Works in Windows PowerShell 5.1.
 
@@ -140,16 +140,18 @@ $json = $state | ConvertTo-Json -Depth 10
 
 Step 'Adding shortcuts'
 $shell = New-Object -ComObject WScript.Shell
+# "Blender HR", so it never replaces the official Blender's shortcuts. File associations are
+# left alone: .blend files keep opening in the official Blender.
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-  $lnk = $shell.CreateShortcut((Join-Path $dir 'Blender.lnk'))
+  $lnk = $shell.CreateShortcut((Join-Path $dir 'Blender HR.lnk'))
   $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$HrHome\hr.ps1`" launch"
   $lnk.WorkingDirectory = $HrHome
   $lnk.IconLocation = (Join-Path $Current 'blender.exe') + ',0'
   $lnk.WindowStyle = 7
-  $lnk.Description = 'Blender, with its own update channels'
+  $lnk.Description = 'Magnus''s Blender, with its own update channels and settings'
   $lnk.Save()
 }
 
 Write-Host ''
-Write-Host "Ferdig. Start 'Blender' fra startmenyen eller skrivebordet." -ForegroundColor Green
+Write-Host "Ferdig. Start 'Blender HR' fra startmenyen eller skrivebordet." -ForegroundColor Green

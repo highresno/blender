@@ -4,7 +4,7 @@
 # button refreshes it after every successful build. It runs from there, never from the checkout.
 #
 #   hr.ps1 launch [files...]      Starts the installed build (app\current) with the channel's
-#                                 settings folder. The "Blender" shortcut runs this.
+#                                 settings folder. The "Blender HR" shortcut runs this.
 #   hr.ps1 swap -WaitPid <pid>    Started by Blender after it staged a new build (app\staged).
 #              [-Open <file>]     Waits for Blender to close, swaps the builds (one previous build
 #                                 is kept), starts the new one and waits for its health marker.
@@ -96,22 +96,22 @@ function Start-Blender([string]$Channel, [string]$Commit, [string[]]$Files) {
   $psi.EnvironmentVariables['BLENDER_HR_COMMIT'] = $Commit
   $psi.EnvironmentVariables['BLENDER_HR_CHANNEL'] = $Channel
 
-  if ($Channel -eq 'experimental') {
-    # Experimental never writes to Stable's settings: its own copy, made at its first start.
-    $data = Join-Path $HrHome 'data\experimental'
-    if (-not (Test-Path $data)) {
-      $version = Get-BlenderVersion
-      $stable = Join-Path $env:APPDATA "Blender Foundation\Blender\$version"
-      New-Item -ItemType Directory -Force -Path $data | Out-Null
-      if ($version -and (Test-Path $stable)) {
-        robocopy $stable $data /E /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD cache | Out-Null
-        Write-Log "copied Stable's settings ($stable) to $data"
-      }
+  # Each channel has its own settings folder, so the official Blender on this PC is never
+  # touched: Stable starts as a copy of the official Blender's settings (read only, once),
+  # Experimental as a copy of Stable's, both at their first start.
+  $name = if ($Channel -eq 'experimental') { 'experimental' } else { 'stable' }
+  $data = Join-Path $HrHome "data\$name"
+  if (-not (Test-Path $data)) {
+    $version = Get-BlenderVersion
+    $source = Join-Path $env:APPDATA "Blender Foundation\Blender\$version"
+    if ($name -eq 'experimental') { $source = Join-Path $HrHome 'data\stable' }
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    if ($version -and (Test-Path $source)) {
+      robocopy $source $data /E /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD cache | Out-Null
+      Write-Log "copied settings from $source to $data"
     }
-    $psi.EnvironmentVariables['BLENDER_USER_RESOURCES'] = $data
-  } elseif ($psi.EnvironmentVariables.ContainsKey('BLENDER_USER_RESOURCES')) {
-    $psi.EnvironmentVariables.Remove('BLENDER_USER_RESOURCES')
   }
+  $psi.EnvironmentVariables['BLENDER_USER_RESOURCES'] = $data
   return [System.Diagnostics.Process]::Start($psi)
 }
 
@@ -205,7 +205,7 @@ try {
   Write-Log "error: $_"
   if ($Mode -ne 'swap') {
     Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show("$_", 'Blender') | Out-Null
+    [System.Windows.MessageBox]::Show("$_", 'Blender HR') | Out-Null
   }
   exit 1
 }

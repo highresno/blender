@@ -79,11 +79,15 @@ the same commit. Format:
   a collapsed "Update history". Updating fetches the branch, builds only what changed on Magnus's
   PC (`make.bat ninja sccache`, incremental), starts the new build once in the background as a
   quick test, then restarts into it. A crash on launch rolls back to the previous build and flags
-  the commit; failed builds and crashes become GitHub issues. Experimental has its own settings
-  folder, copied from Stable at its first start. Only active when started from the "Blender"
-  shortcut (`BLENDER_HR_HOME` set), so plain builds behave like upstream.
+  the commit; failed builds and crashes become GitHub issues. Both channels have their own
+  settings folder (`data\stable`, `data\experimental`): Stable is copied once from the official
+  Blender's settings, Experimental from Stable. The shortcut is "Blender HR"; .blend files stay
+  with the official Blender. Only active when started from that shortcut (`BLENDER_HR_HOME` set),
+  so plain builds behave like upstream.
 - Why: Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is
-  pushed, and a broken build can never leave him without a working Blender.
+  pushed, and a broken build can never leave him without a working Blender. He also keeps the
+  official Blender 5.3 as his main install: ours must never touch its settings, shortcuts or
+  file associations.
 - Files: `scripts/startup/hr_update/` (new Python package: `__init__.py` UI and timer,
   `engine.py` git/build/state, `icons/` with its own `.gitattributes`), `scripts/fork/hr.ps1`
   (launcher and swap helper), `scripts/fork/setup.ps1` (one-time setup). No upstream file is
