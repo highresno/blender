@@ -64,6 +64,9 @@ class SocketTooltipBuilder {
 
   std::optional<TooltipBlockType> last_block_type_;
 
+  /* fork: hr_node_preview. When set, text goes here instead of into the tooltip. */
+  std::string *hr_capture_ = nullptr;
+
  public:
   SocketTooltipBuilder(ui::TooltipData &tip_data,
                        const bNodeTree &tree,
@@ -77,6 +80,14 @@ class SocketTooltipBuilder {
         but_(but),
         C_(C)
   {
+  }
+
+  /* fork: hr_node_preview. Only the value part of the tooltip, as plain text. */
+  void hr_capture_value(std::string &r_text)
+  {
+    hr_capture_ = &r_text;
+    this->build_tooltip_value();
+    hr_capture_ = nullptr;
   }
 
   void build()
@@ -489,6 +500,9 @@ class SocketTooltipBuilder {
     if (but_) {
       is_gamma = button_is_color_gamma(*but_);
       display = button_cm_display_get(*but_);
+    }
+    if (hr_capture_) { /* fork: hr_node_preview */
+      return;
     }
     ui::tooltip_color_field_add(
         tip_data_, float4(value), true, is_gamma, display, ui::TIP_LC_VALUE);
@@ -1074,22 +1088,37 @@ class SocketTooltipBuilder {
 
   void add_text_field_header(std::string text)
   {
+    if (hr_capture_) { /* fork: hr_node_preview */
+      *hr_capture_ += this->indent(text) + "\n";
+      return;
+    }
     ui::tooltip_text_field_add(
         tip_data_, this->indent(text), {}, ui::TIP_STYLE_HEADER, ui::TIP_LC_MAIN);
   }
 
   void add_text_field(std::string text, const ui::TooltipColorID color_id = ui::TIP_LC_NORMAL)
   {
+    if (hr_capture_) { /* fork: hr_node_preview */
+      *hr_capture_ += this->indent(text) + "\n";
+      return;
+    }
     ui::tooltip_text_field_add(tip_data_, this->indent(text), {}, ui::TIP_STYLE_NORMAL, color_id);
   }
 
   void add_text_field_mono(std::string text, const ui::TooltipColorID color_id = ui::TIP_LC_VALUE)
   {
+    if (hr_capture_) { /* fork: hr_node_preview */
+      *hr_capture_ += this->indent(text) + "\n";
+      return;
+    }
     ui::tooltip_text_field_add(tip_data_, this->indent(text), {}, ui::TIP_STYLE_MONO, color_id);
   }
 
   void add_space(const int amount = 1)
   {
+    if (hr_capture_) { /* fork: hr_node_preview */
+      return;
+    }
     for ([[maybe_unused]] const int i : IndexRange(amount)) {
       ui::tooltip_text_field_add(tip_data_, {}, {}, ui::TIP_STYLE_SPACER, ui::TIP_LC_NORMAL);
     }
@@ -1112,6 +1141,20 @@ void build_socket_tooltip(ui::TooltipData &tip_data,
 {
   SocketTooltipBuilder builder(tip_data, tree, socket, C, but);
   builder.build();
+}
+
+/* fork: hr_node_preview. The value part of a socket's tooltip as plain text (last evaluated value
+ * from the node editor's evaluation log, or the default value), for Python's
+ * NodeSocket.hr_inspect_value(). Needs a node editor in the context. */
+std::string hr_socket_value_text(bContext &C, const bNodeTree &tree, const bNodeSocket &socket)
+{
+  std::string text;
+  /* The tooltip data is never touched while capturing (no button, all text is captured). */
+  alignas(16) char unused_tooltip[16];
+  SocketTooltipBuilder builder(
+      *reinterpret_cast<ui::TooltipData *>(unused_tooltip), tree, socket, C, nullptr);
+  builder.hr_capture_value(text);
+  return text;
 }
 
 }  // namespace ed::space_node

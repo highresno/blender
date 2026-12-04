@@ -175,7 +175,10 @@ the same commit. Format:
   and Shader editors turns Preview Active on or off. While on, the viewport shows the output of
   the active node, as if the nodes after it were muted, and follows every click; nothing visible
   changes in the node tree. Alt+Shift+V shows the node's next output. The viewport shows
-  "Preview: <node> › <output>" in the bottom left. Geometry Nodes: a hidden Viewer node ("HR
+  "Preview: <node> › <output>" in the bottom left. Geometry Nodes, a node that gives a value
+  (Math, Vector Math, fields): its inputs and its result are written in the viewport, the result
+  in large type in the middle (small in the bottom left when a field is shown as colors on
+  geometry); the values are the ones the socket tooltips show. Geometry Nodes: a hidden Viewer node ("HR
   Preview Viewer") is linked to the active node (a field output also gets the geometry it is
   used on); the user's own Viewer is left alone and shown again afterwards. Shader (materials,
   top level only): a hidden Material Output ("HR Preview Output", target = the current engine)
@@ -203,22 +206,32 @@ the same commit. Format:
     `find_bounds_by_zone_recursive()` so zones ignore helpers.
   - `source/blender/nodes/shader/node_shader_tree.cc`: `#include "BKE_idprop.hh"` and a skip in
     `ntreeShaderOutputNode()` while `G.is_rendering`.
+  - `source/blender/editors/space_node/node_socket_tooltip.cc`: `hr_capture_` member,
+    `hr_capture_value()` and guards in the `add_text_field*`/`add_space`/color-field helpers of
+    `SocketTooltipBuilder`, and the function `hr_socket_value_text()` at the end: the value part of
+    a socket tooltip as plain text.
+  - `source/blender/makesrna/intern/rna_node_socket.cc`: `rna_NodeSocket_hr_inspect_value()`
+    (before "Standard Node Socket Base Types") and the function `NodeSocketStandard.hr_inspect_value()`
+    (before its `draw`), so Python can read evaluated socket values.
   - `scripts/startup/hr_node_straighten/__init__.py`: `_is_layout_node()` skips helpers.
   - Marker: helper nodes carry the custom property `hr_preview` (the C++ only checks that key).
     No settings, nothing in preferences, nothing left in .blend files.
-- On sync: if one of the three C++ files conflicts, re-add the `fork: hr_node_preview` lines
+- On sync: if one of the C++ files conflicts, re-add the `fork: hr_node_preview` lines
   (`git grep -n hr_node_preview`). Check that `node_update_nodetree()` still computes
   `draw_bounds` before drawing and that culling, selection and socket picking still use them;
   that `node_link_is_hidden()` is still the one check for hidden links; that
   `ntreeShaderOutputNode()` is still how EEVEE and Cycles pick the output; and that Python still
   has `bpy.ops.node.activate_viewer` (with a `node` context member), `viewer_items`,
   `links.new(..., handle_dynamic_sockets=True)`, `node_tree_sub_type` and `location_absolute`.
-  If upstream gets a real shader viewer or its own "preview active node", consider switching.
-- Commits: "Alt+V shows the active node's result in the viewport" (find with
-  `git log --grep "active node's result"`).
+  If `SocketTooltipBuilder` changes, keep the capture guards on every function that adds tooltip
+  fields (the tooltip data is a dummy while capturing). If upstream gets a real shader viewer or its own "preview active node", consider switching.
+- Commits: "Alt+V shows the active node's result in the viewport" and "Preview Active writes the
+  values of Math and other value nodes in the viewport" (find with `git log --grep "Preview Active"
+  --grep "active node's result"`).
 - Remove: delete `scripts/startup/hr_node_preview/`, delete every `fork: hr_node_preview` block
-  (`git grep -n hr_node_preview`: node.cc, node_draw.cc, node_shader_tree.cc, the line in
-  hr_node_straighten) or `git revert` the commit above, and delete this entry. Files saved with
+  (`git grep -n hr_node_preview`: node.cc, node_draw.cc, node_shader_tree.cc,
+  node_socket_tooltip.cc, rna_node_socket.cc, the line in hr_node_straighten) or `git revert` the
+  commits above, and delete this entry. Files saved with
   it never contain helpers, so nothing else needs cleaning.
 
 ## Log

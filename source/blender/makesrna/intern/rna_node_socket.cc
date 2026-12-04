@@ -484,6 +484,19 @@ static void rna_NodeSocket_hide_set(PointerRNA *ptr, bool value)
   }
 }
 
+/* fork: hr_node_preview. Value text as in the socket tooltip, for Preview Active
+ * (scripts/startup/hr_node_preview). Defined in editors/space_node/node_socket_tooltip.cc. */
+namespace ed::space_node {
+std::string hr_socket_value_text(bContext &C, const bNodeTree &tree, const bNodeSocket &socket);
+}
+
+static void rna_NodeSocket_hr_inspect_value(ID *id, bNodeSocket *sock, bContext *C, char *result)
+{
+  const std::string text = ed::space_node::hr_socket_value_text(
+      *C, *reinterpret_cast<bNodeTree *>(id), *sock);
+  BLI_strncpy(result, text.c_str(), 4096);
+}
+
 /* ******** Standard Node Socket Base Types ******** */
 
 static void rna_NodeSocketStandard_draw(ID *id,
@@ -1044,6 +1057,15 @@ static void rna_def_node_socket_standard(BlenderRNA *brna)
   RNA_def_struct_sdna(srna, "bNodeSocket");
 
   /* draw socket */
+  /* fork: hr_node_preview */
+  func = RNA_def_function(srna, "hr_inspect_value", "rna_NodeSocket_hr_inspect_value");
+  RNA_def_function_flag(func, FUNC_USE_SELF_ID | FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(
+      func, "Last evaluated value, as in the socket tooltip (needs a node editor in the context)");
+  parm = RNA_def_string(func, "result", nullptr, 4096, "result", "");
+  RNA_def_parameter_flags(parm, PROP_THICK_WRAP, ParameterFlag(0));
+  RNA_def_function_output(func, parm);
+
   func = RNA_def_function(srna, "draw", "rna_NodeSocketStandard_draw");
   RNA_def_function_flag(func, FUNC_USE_SELF_ID);
   RNA_def_function_ui_description(func, "Draw socket");

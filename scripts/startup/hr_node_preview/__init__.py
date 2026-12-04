@@ -5,7 +5,9 @@
 # to the active node. Shader: a hidden Material Output (plus a hidden Emission for colors, values
 # and vectors) set as the active output. Helper nodes carry the custom property "hr_preview"; fork
 # C++ in node.cc and node_draw.cc hides them and their links, node_shader_tree.cc keeps them out
-# of final renders. See UPSTREAM.md › Local changes › Preview Active.
+# of final renders. For value nodes (Math, fields) the inputs and result are written in the
+# viewport, read with NodeSocket.hr_inspect_value() (fork C++ in rna_node_socket.cc and
+# node_socket_tooltip.cc). See UPSTREAM.md › Local changes › Preview Active.
 
 import time
 import traceback
@@ -49,6 +51,7 @@ _state = {
     "node_counts": {},  # tree session_uid -> node count at the last stray-helper scan.
     "refresh": False,  # A render ran: recompile previewed materials.
     "id_count": -1,  # Materials + node groups: a change means copies may carry helpers.
+    "info": None,  # Values of the previewed Geometry Nodes node, drawn in the viewport.
 }
 _socket_choice = {}  # (tree session_uid, node name) -> output identifier picked with Alt+Shift+V.
 _draw_handle = None
@@ -288,7 +291,7 @@ def _sync_geometry(tree, space, ctx):
         have = [(link.from_node.name, link.from_socket.identifier)
                 for s in viewer.inputs for link in s.links]
         if have == [(s.node.name, s.identifier) for s in wanted]:
-            return _label(node, socket)
+            return _finish_geometry(node, socket, wanted, ctx)
 
     if viewer is None:
         viewer = _new_helper(tree, "GeometryNodeViewer", NAME_VIEWER, node)
@@ -309,6 +312,47 @@ def _sync_geometry(tree, space, ctx):
         tree.links.new(source, extend, verify_limits=True, handle_dynamic_sockets=True)
     viewer.mute = False
     _activate_viewer(tree, viewer, ctx)
+    return _finish_geometry(node, socket, wanted, ctx)
+
+
+def _value_text(socket):
+    """The socket's value as Blender's socket tooltip shows it, in one short line."""
+    try:
+        text = socket.hr_inspect_value()  # fork C++ (rna_node_socket.cc); needs a node editor.
+    except Exception:
+        return "?"
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if any(line.startswith("Field depending on") for line in lines):
+        inputs = [line.lstrip("\u2022 ").strip() for line in lines if line.startswith("\u2022")]
+        return "Field of " + ", ".join(inputs) if inputs else "Field"
+    values = [line for line in lines if not line.startswith("Type:")]
+    values = [line[len("Value:"):].strip() if line.startswith("Value:") else line for line in values]
+    if not values:
+        return "?"
+    if values[0].startswith("Unknown"):
+        return "not evaluated"
+    return "  ".join(values)
+
+
+def _finish_geometry(node, socket, wanted, ctx):
+    """Values for the viewport: the inputs and the result of a node that gives a value."""
+    if socket.type == 'GEOMETRY':
+        _state["info"] = None
+        return _label(node, socket)
+    window, area, region = ctx
+    with bpy.context.temp_override(window=window, area=area, region=region):
+        inputs = [(s.name, _value_text(s)) for s in node.inputs
+                  if s.enabled and not s.hide and s.bl_idname != "NodeSocketVirtual" and
+                  s.type in VIEWER_TYPES and s.type != 'GEOMETRY']
+        result = _value_text(socket)
+    _state["info"] = {
+        "title": node.label or node.name,
+        "inputs": inputs,
+        "result_name": socket.name,
+        "result": result,
+        # A field shown as colors on geometry: keep the values small and out of the way.
+        "centered": len(wanted) == 1,
+    }
     return _label(node, socket)
 
 
@@ -411,6 +455,8 @@ def _sync_all():
         return
     seen = set()
     label = ""
+    info = _state["info"]
+    _state["info"] = None
     for window in bpy.context.window_manager.windows:
         for area in window.screen.areas:
             if area.type != 'NODE_EDITOR':
@@ -465,7 +511,7 @@ def _sync_all():
         for tree in _all_trees():
             if tree.session_uid in seen and tree.bl_idname == SHADER:
                 tree.update_tag()
-    if label != _state["label"]:
+    if label != _state["label"] or info != _state["info"]:
         _state["label"] = label
         _redraw_views()
 
@@ -495,6 +541,7 @@ def set_on(on, ctx=None):
             bpy.app.timers.register(_tick, first_interval=0.0, persistent=True)
     else:
         _state["label"] = ""
+        _state["info"] = None
         _clear_managed()
         _state["pending"].clear()
     _redraw_views()
@@ -557,19 +604,64 @@ def draw_header(self, context):
                          icon='HIDE_OFF' if on else 'HIDE_ON', depress=on)
 
 
+def _text(font, text, x, y, size, color, align='LEFT'):
+    import blf
+    blf.size(font, size)
+    blf.color(font, *color)
+    width = blf.dimensions(font, text)[0]
+    if align == 'CENTER':
+        x -= width / 2
+    elif align == 'RIGHT':
+        x -= width
+    blf.position(font, x, y, 0.0)
+    blf.draw(font, text)
+    return width
+
+
+def _draw_values(info, region, scale):
+    """Inputs and result of the previewed node, big in the middle of the view (or small in the
+    bottom left when the result is a field shown on geometry)."""
+    font = 0
+    white = (1.0, 1.0, 1.0, 0.95)
+    dim = (0.75, 0.75, 0.75, 0.85)
+    accent = (1.0, 0.75, 0.3, 1.0)
+    if info["centered"]:
+        cx = region.width / 2
+        y = region.height / 2 + (len(info["inputs"]) * 26 + 40) * scale / 2
+        _text(font, info["title"], cx, y, 15 * scale, dim, 'CENTER')
+        y -= 34 * scale
+        for name, value in info["inputs"]:
+            _text(font, name, cx - 12 * scale, y, 18 * scale, dim, 'RIGHT')
+            _text(font, value, cx + 12 * scale, y, 18 * scale, white)
+            y -= 26 * scale
+        y -= 52 * scale
+        _text(font, info["result"], cx, y, 48 * scale, accent, 'CENTER')
+        y -= 24 * scale
+        _text(font, info["result_name"], cx, y, 14 * scale, dim, 'CENTER')
+    else:
+        x = 16 * scale
+        y = 40 * scale + len(info["inputs"]) * 20 * scale
+        _text(font, info["result_name"] + ": " + info["result"], x, y, 16 * scale, accent)
+        for name, value in info["inputs"]:
+            y -= 20 * scale
+            _text(font, name + ": " + value, x, y, 13 * scale, white)
+
+
 def _draw_viewport_label():
-    text = _state["label"]
-    if not _state["on"] or not text:
+    if not _state["on"]:
         return
     import blf
-    scale = bpy.context.preferences.system.ui_scale
+    context = bpy.context
+    region = context.region
+    scale = context.preferences.system.ui_scale
     font = 0
-    blf.size(font, 12.0 * scale)
-    blf.color(font, 1.0, 0.75, 0.3, 0.9)
     blf.enable(font, blf.SHADOW)
     blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)
-    blf.position(font, 16.0 * scale, 14.0 * scale, 0.0)
-    blf.draw(font, text)
+    if _state["label"]:
+        _text(font, _state["label"], 16.0 * scale, 14.0 * scale, 12.0 * scale, (1.0, 0.75, 0.3, 0.9))
+    info = _state["info"]
+    if info and region is not None:
+        _draw_values(info, region, scale)
     blf.disable(font, blf.SHADOW)
 
 
