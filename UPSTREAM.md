@@ -73,6 +73,26 @@ the same commit. Format:
 - On sync: nothing, unless upstream adds its own `.lfsconfig` or `CLAUDE.md`: then keep upstream's
   and add our lines to it.
 
+### Own update system (since 2026-12-04)
+- What: a round button at the right end of the top bar opens the Updates popover: Stable (`main`)
+  / Experimental (`experimental`), what is new, "Update and restart", "Update automatically", and
+  a collapsed "Update history". Updating fetches the branch, builds only what changed on Magnus's
+  PC (`make.bat ninja sccache`, incremental), starts the new build once in the background as a
+  quick test, then restarts into it. A crash on launch rolls back to the previous build and flags
+  the commit; failed builds and crashes become GitHub issues. Experimental has its own settings
+  folder, copied from Stable at its first start. Only active when started from the "Blender"
+  shortcut (`BLENDER_HR_HOME` set), so plain builds behave like upstream.
+- Why: Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is
+  pushed, and a broken build can never leave him without a working Blender.
+- Files: `scripts/startup/hr_update/` (new Python package: `__init__.py` UI and timer,
+  `engine.py` git/build/state, `icons/` with its own `.gitattributes`), `scripts/fork/hr.ps1`
+  (launcher and swap helper), `scripts/fork/setup.ps1` (one-time setup). No upstream file is
+  edited.
+- On sync: nothing to merge. Check that `TOPBAR_HT_upper_bar` still exists (the button is appended
+  to it), that `make.bat` still accepts `ninja sccache <vs> builddir <dir>` and `update`, that the
+  build still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
+  folder. If upstream ships its own updater, keep it switched off.
+
 ## Log
 
 ### 2026-12-04: base v5.3.0

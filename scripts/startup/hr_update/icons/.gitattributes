@@ -1,0 +1,2 @@
+# fork: our own small images are stored in git directly, not in LFS (see FORK.md).
+*.png -filter -diff -merge binary
