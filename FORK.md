@@ -22,7 +22,7 @@ project, not for this repository. Here:
   presses the update button. At most run one quick check of what changed (for Python:
   `python3 -m py_compile <files>`; for C++: nothing heavier than a syntax check of the one file),
   then push to `experimental`.
-- Never run tests in Magnus's real installation (`%LOCALAPPDATA%\BlenderHR`); he tests himself.
+- Never run tests in Magnus's real installation (`%LOCALAPPDATA%\BlenderM`); he tests himself.
 - **Python first.** Put UI, menus, operators and tools in Python (`scripts/startup/hr_*`
   packages, or small marked edits in `scripts/startup/bl_ui/`). Change C/C++ only when Python
   cannot do it. Fewer C++ changes means easier upstream syncs.
@@ -53,7 +53,7 @@ The round button at the right end of the top bar opens the Updates popover. Two 
   is reported as a GitHub issue in `highresno/blender` (with the log, through `gh`), where the AI
   reads it. A failed build leaves the running version alone.
 - Each channel has its own settings folder (through `BLENDER_USER_RESOURCES`):
-  `%LOCALAPPDATA%\BlenderHR\data\stable` and `...\data\experimental`. Stable starts as a copy of
+  `%LOCALAPPDATA%\BlenderM\data\stable` and `...\data\experimental`. Stable starts as a copy of
   the official Blender's settings (`%APPDATA%\Blender Foundation\Blender\<version>`, read once),
   Experimental as a copy of Stable's. Magnus also runs the official Blender 5.3: never write to its
   settings, shortcuts or file associations. Experimental never writes to Stable's settings.
@@ -65,9 +65,9 @@ swap helper), `scripts/fork/setup.ps1` (one-time setup).
 
 ### Layout on Magnus's PC
 
-`%LOCALAPPDATA%\BlenderHR` (or `C:\BlenderHR` if that path has a space): `src\` (the checkout the
+`%LOCALAPPDATA%\BlenderM` (or `C:\BlenderM` if that path has a space): `src\` (the checkout the
 button builds; never edit it), `build\` (ninja build folder and cache), `app\current\`,
-`app\previous\`, `app\staged\`, `hr.ps1` (the Start menu and desktop shortcut "Blender HR" runs
+`app\previous\`, `app\staged\`, `hr.ps1` (the Start menu and desktop shortcut "BlenderM" runs
 it), `state.json`, `health\`, `logs\`, `data\stable\`, `data\experimental\`.
 
 One-time setup, or to refresh the launcher (PowerShell):

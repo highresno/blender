@@ -2,19 +2,19 @@
 #
 #   irm https://raw.githubusercontent.com/highresno/blender/experimental/scripts/fork/setup.ps1 | iex
 #
-# Puts everything in %LOCALAPPDATA%\BlenderHR (C:\BlenderHR if that path has a space, which
+# Puts everything in %LOCALAPPDATA%\BlenderM (C:\BlenderM if that path has a space, which
 # Blender's build does not allow): a checkout of the repository, the build folder (ninja +
 # sccache, so later builds only compile what changed), the installed build and the launcher.
 # Installs missing build tools with winget (Visual Studio 2022 Build Tools with C++, CMake, Ninja,
-# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "Blender HR" to the
+# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "BlenderM" to the
 # Start menu and the desktop. Safe to run again: it rebuilds incrementally and refreshes the
 # launcher, and keeps your channel and settings. Works in Windows PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'
 $Repo = 'https://github.com/highresno/blender'
 
-$HrHome = Join-Path $env:LOCALAPPDATA 'BlenderHR'
-if ($HrHome -match ' ') { $HrHome = 'C:\BlenderHR' }
+$HrHome = Join-Path $env:LOCALAPPDATA 'BlenderM'
+if ($HrHome -match ' ') { $HrHome = 'C:\BlenderM' }
 $Src = Join-Path $HrHome 'src'
 $Build = Join-Path $HrHome 'build'
 $StatePath = Join-Path $HrHome 'state.json'
@@ -140,10 +140,10 @@ $json = $state | ConvertTo-Json -Depth 10
 
 Step 'Adding shortcuts'
 $shell = New-Object -ComObject WScript.Shell
-# "Blender HR", so it never replaces the official Blender's shortcuts. File associations are
+# "BlenderM", so it never replaces the official Blender's shortcuts. File associations are
 # left alone: .blend files keep opening in the official Blender.
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-  $lnk = $shell.CreateShortcut((Join-Path $dir 'Blender HR.lnk'))
+  $lnk = $shell.CreateShortcut((Join-Path $dir 'BlenderM.lnk'))
   $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$HrHome\hr.ps1`" launch"
   $lnk.WorkingDirectory = $HrHome
@@ -154,4 +154,4 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetF
 }
 
 Write-Host ''
-Write-Host "Ferdig. Start 'Blender HR' fra startmenyen eller skrivebordet." -ForegroundColor Green
+Write-Host "Ferdig. Start 'BlenderM' fra startmenyen eller skrivebordet." -ForegroundColor Green

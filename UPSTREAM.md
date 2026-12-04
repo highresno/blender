@@ -81,7 +81,7 @@ the same commit. Format:
   quick test, then restarts into it. A crash on launch rolls back to the previous build and flags
   the commit; failed builds and crashes become GitHub issues. Both channels have their own
   settings folder (`data\stable`, `data\experimental`): Stable is copied once from the official
-  Blender's settings, Experimental from Stable. The shortcut is "Blender HR"; .blend files stay
+  Blender's settings, Experimental from Stable. The shortcut is "BlenderM"; .blend files stay
   with the official Blender. Only active when started from that shortcut (`BLENDER_HR_HOME` set),
   so plain builds behave like upstream.
 - Why: Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is
@@ -122,8 +122,8 @@ the same commit. Format:
   is renamed right after.
 - Settings: Preferences › Editing › Duplicate Names (Number Duplicates, Delimiter, Digits, Data
   Follows Object, Scene Tags, which kinds of data), stored in `<config>/hr_naming.json` in each
-  channel's user folder (Experimental: `%LOCALAPPDATA%\BlenderHR\data\experimental\<version>\config`,
-  Stable: the normal Blender config folder). Nothing is written to .blend files except the names.
+  channel's user folder (`%LOCALAPPDATA%\BlenderM\data\experimental\config`,
+  Stable: `...\data\stable\config`). Nothing is written to .blend files except the names.
 - Commits: `3fa46eed` (phase 1, numbering), `9a2dfabc` (removal notes), phase 2 (scene tags, the
   commit that adds this line), and later updates of this entry.
 - On sync: check that `Window.modal_operators`, `ID.session_uid`, `Scene.objects`,

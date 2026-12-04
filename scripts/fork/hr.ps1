@@ -1,10 +1,10 @@
 # fork: launcher and update swap helper for Magnus's Blender (see FORK.md).
 #
-# setup.ps1 copies this file into the update home (%LOCALAPPDATA%\BlenderHR), and the update
+# setup.ps1 copies this file into the update home (%LOCALAPPDATA%\BlenderM), and the update
 # button refreshes it after every successful build. It runs from there, never from the checkout.
 #
 #   hr.ps1 launch [files...]      Starts the installed build (app\current) with the channel's
-#                                 settings folder. The "Blender HR" shortcut runs this.
+#                                 settings folder. The "BlenderM" shortcut runs this.
 #   hr.ps1 swap -WaitPid <pid>    Started by Blender after it staged a new build (app\staged).
 #              [-Open <file>]     Waits for Blender to close, swaps the builds (one previous build
 #                                 is kept), starts the new one and waits for its health marker.
@@ -205,7 +205,7 @@ try {
   Write-Log "error: $_"
   if ($Mode -ne 'swap') {
     Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show("$_", 'Blender HR') | Out-Null
+    [System.Windows.MessageBox]::Show("$_", 'BlenderM') | Out-Null
   }
   exit 1
 }
