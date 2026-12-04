@@ -1,0 +1,80 @@
+# Upstream sync log
+
+This repository (`highresno/blender`) is Magnus's own version of Blender. It is **not** a GitHub
+fork and does not carry Blender's history: it starts from one root commit holding the exact source
+tree of a release tag, and the official repository is the git remote `upstream`.
+
+| | |
+|---|---|
+| Original (upstream) | https://github.com/blender/blender (mirror of projects.blender.org/blender/blender) |
+| Remote name | `upstream` |
+| Base release | **v5.3.0** (`02f0899d78e374b63e7181d9061e1f7ab03419cc`) |
+| Currently synced to | **v5.3.0** |
+
+## Branches
+
+- `main`: **Stable**, the version Magnus uses every day.
+- `experimental`: **Experimental**, where all AI work lands first. Fast-forwarded into `main` only
+  when Magnus asks (FORK.md › Merging to Stable).
+
+## How to sync with the original (procedure for an AI)
+
+Only when Magnus asks ("ta inn 5.4"). Always by **release tag** (`vX.Y.Z`, no `-rc`/beta), never
+upstream `main` or single commits unless he names one.
+
+1. In the AI's own clone (not the build checkout on his PC, which must never get an `upstream`
+   remote, because Blender's `make update` would then pull upstream code into it):
+   `git remote add upstream https://github.com/blender/blender` (if missing), then
+   `git fetch --depth 1 upstream tag <old-tag> tag <new-tag>` (with `GIT_LFS_SKIP_SMUDGE=1`).
+2. **Read "Local changes" below first.** For each entry, check what upstream changed between the
+   tags in that entry's files and area: `git diff <old-tag> <new-tag> -- <paths>`.
+3. Bring the release in as one linear commit (no merge, no history rewrite):
+   ```sh
+   OLD=$(git commit-tree <old-tag>^{tree} -m base)
+   NEW=$(git commit-tree <new-tag>^{tree} -p $OLD -m "Blender X.Y.Z from the official release" \
+         -m "Upstream tag <new-tag> (<sha>).")
+   git switch experimental && git cherry-pick $NEW
+   ```
+   The cherry-pick applies exactly the upstream diff between the tags on top of our changes,
+   including LFS pointers and the `lib/*` submodule pointers.
+4. Resolve conflicts. Rules:
+   - Every local change keeps doing what its **Why** says. Follow its **On sync** note.
+   - **When upstream touched the same area as a local change** (conflict or not), do not guess.
+     Finish what is clear, then tell Magnus in short Norwegian, one line per case: what upstream
+     changed, what his version does, and a recommendation (keep mine / take theirs / combine).
+     Leave those spots on his version until he answers.
+   - Everything else: take upstream's version.
+5. Quick check only (never build in the cloud): `python3 -m py_compile` on our Python files and
+   any conflicted Python file. Magnus's PC builds it through the update button; a failing build
+   comes back as a GitHub issue.
+6. Append an entry to the log below and update "Currently synced to", in the same commit or the
+   one right after. Push to `experimental`. Into `main` only when he says so.
+
+## Local changes
+
+Everything Magnus has that the original does not, so a sync can tell **his choices** from
+**upstream's defaults**. Whoever adds or changes a local feature adds or updates its entry here in
+the same commit. Format:
+
+```
+### <short name> (since <date>)
+- What: what it does, in a sentence or two.
+- Why: what Magnus wants from it (the intent to protect).
+- Files: paths, and "# fork:" lines in upstream files.
+- On sync: what to do when upstream changes this area.
+```
+
+### Fork tooling and rules (since 2026-12-04)
+- What: `FORK.md` (rules for AI), this file, `CLAUDE.md` (points to `FORK.md`), and `.lfsconfig`
+  (LFS files come from projects.blender.org; `tests/files` is not downloaded).
+- Why: one place for how this copy works; the copy is hosted on GitHub without Blender's LFS
+  objects, and Magnus does not run Blender's test suite.
+- Files: `FORK.md`, `UPSTREAM.md`, `CLAUDE.md`, `.lfsconfig` (all new; upstream has none of them).
+- On sync: nothing, unless upstream adds its own `.lfsconfig` or `CLAUDE.md`: then keep upstream's
+  and add our lines to it.
+
+## Log
+
+### 2026-12-04: base v5.3.0
+- Started from upstream tag `v5.3.0` (`02f0899d`), as the root commit "Blender 5.3.0 from the
+  official release" (tree identical to the tag).

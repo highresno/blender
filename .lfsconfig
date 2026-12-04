@@ -1,0 +1,5 @@
+# fork: this copy is hosted on GitHub without Blender's LFS objects. They come from
+# projects.blender.org (the same files, by hash). Blender's test data is not downloaded.
+[lfs]
+	url = https://projects.blender.org/blender/blender.git/info/lfs
+	fetchexclude = tests/files
