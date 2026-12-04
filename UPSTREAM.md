@@ -121,6 +121,33 @@ the same commit. Format:
   restoring. Optionally delete `hr_naming.json` from both config folders. Names already given
   (`Name_01`) stay in saved files; they are plain names that normal Blender reads as they are.
 
+### Straighten links (since 2026-12-04)
+- What: "Straighten Links" in the node editor (Shift+E, Node menu, right-click menu) moves nodes
+  up or down so each output lines up with the input it feeds and the link is a straight line. It
+  keeps the most downstream node (or a selected node's unselected neighbours) still, straightens
+  the most important links first (top input sockets, links that are almost straight), slides a
+  node to the nearest free spot when its straight spot is taken, and glides the nodes there in
+  0.18 s. Two or more nodes selected: only those move; otherwise the whole tree. One undo step.
+  Never moves nodes sideways and never touches frames.
+- Why: Magnus wants a smooth one-key clean-up that makes noodles straight. Python cannot see where
+  Blender draws sockets (upstream PR #117809 to expose it was declined in 2024), so a small
+  read-only C++ addition exposes the drawn link end points.
+- Files:
+  - `scripts/startup/hr_node_straighten/` (new Python package: `__init__.py` operator, glide,
+    menus, keymap; `layout.py` the layout without bpy).
+  - `source/blender/makesrna/intern/rna_nodetree.cc`: two `/* fork: */` blocks adding read-only
+    `NodeLink.hr_from_location` and `NodeLink.hr_to_location` (getters next to
+    `rna_NodeLink_swap_multi_input_sort_id`, properties before `multi_input_sort_id`).
+  - No settings, nothing saved in .blend files or preferences.
+- On sync: if `rna_nodetree.cc` conflicts, re-add the two fork blocks. Check that
+  `bNodeSocket::runtime->location`, `runtime->total_inputs`, `NODE_MULTI_INPUT_LINK_GAP`
+  (`0.25 * U.widget_unit`) and `socket_link_connection_location()` in `drawnode.cc` still work the
+  same; the getter copies that function. If upstream ever exposes socket/link positions to Python,
+  switch to theirs and drop ours. Check that `NODE_MT_node` and `NODE_MT_context_menu` still exist.
+- Remove: delete `scripts/startup/hr_node_straighten/`, delete the two `/* fork: */` blocks in
+  `rna_nodetree.cc` (or `git revert` the commit "Shift+E in the node editor straightens links"),
+  and delete this entry. Nothing else depends on it.
+
 ## Log
 
 ### 2026-12-04: base v5.3.0

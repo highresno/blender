@@ -1791,6 +1791,33 @@ static bool rna_NodeLink_is_hidden_get(PointerRNA *ptr)
   return bke::node_link_is_hidden(*link);
 }
 
+/* fork: where the link starts and ends as last drawn, in node-tree units (same as
+ * Node.location_absolute), for hr_node_straighten. Mirrors socket_link_connection_location() in
+ * drawnode.cc, which lives in the editor module. */
+static void rna_NodeLink_hr_from_location_get(PointerRNA *ptr, float *value)
+{
+  const bNodeLink *link = static_cast<bNodeLink *>(ptr->data);
+  const float2 location = link->fromsock->runtime->location / UI_SCALE_FAC;
+  value[0] = location.x;
+  value[1] = location.y;
+}
+
+static void rna_NodeLink_hr_to_location_get(PointerRNA *ptr, float *value)
+{
+  const bNodeLink *link = static_cast<bNodeLink *>(ptr->data);
+  const bNodeSocket &socket = *link->tosock;
+  float2 location = socket.runtime->location;
+  if ((socket.flag & SOCK_MULTI_INPUT) && !(link->tonode->flag & NODE_COLLAPSED)) {
+    /* Same as NODE_MULTI_INPUT_LINK_GAP and node_link_calculate_multi_input_position(). */
+    const float gap = 0.25f * U.widget_unit;
+    const int total_inputs = std::max<int>(1, socket.runtime->total_inputs);
+    location.y += link->multi_input_sort_id * gap - (total_inputs - 1) * gap * 0.5f;
+  }
+  location /= UI_SCALE_FAC;
+  value[0] = location.x;
+  value[1] = location.y;
+}
+
 static void rna_NodeLink_swap_multi_input_sort_id(
     ID *id, bNodeLink *self, Main *bmain, ReportList *reports, bNodeLink *other)
 {
@@ -10338,6 +10365,25 @@ static void rna_def_node_link(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_PTR_NO_OWNERSHIP);
   RNA_def_property_override_flag(prop, PROPOVERRIDE_NO_COMPARISON);
   RNA_def_property_ui_text(prop, "Is Hidden", "Link is hidden due to invisible sockets");
+
+  /* fork: read-only drawn end points (see UPSTREAM.md, Straighten links). */
+  prop = RNA_def_property(srna, "hr_from_location", PROP_FLOAT, PROP_XYZ);
+  RNA_def_property_array(prop, 2);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_float_funcs(prop, "rna_NodeLink_hr_from_location_get", nullptr, nullptr);
+  RNA_def_property_ui_text(prop,
+                           "Drawn Start",
+                           "Where the link leaves its output socket, as last drawn in a node "
+                           "editor (node-tree units; only valid after the editor has been drawn)");
+
+  prop = RNA_def_property(srna, "hr_to_location", PROP_FLOAT, PROP_XYZ);
+  RNA_def_property_array(prop, 2);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_float_funcs(prop, "rna_NodeLink_hr_to_location_get", nullptr, nullptr);
+  RNA_def_property_ui_text(prop,
+                           "Drawn End",
+                           "Where the link enters its input socket, as last drawn in a node "
+                           "editor (node-tree units; only valid after the editor has been drawn)");
 
   prop = RNA_def_property(srna, "multi_input_sort_id", PROP_INT, PROP_UNSIGNED);
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);
