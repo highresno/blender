@@ -1,10 +1,10 @@
 # fork: launcher and update swap helper for Magnus's Blender (see FORK.md).
 #
-# setup.ps1 copies this file into the update home (%LOCALAPPDATA%\BlenderM), and the update
+# setup.ps1 copies this file into the update home (%LOCALAPPDATA%\BlenderBrew), and the update
 # button refreshes it after every successful build. It runs from there, never from the checkout.
 #
 #   hr.ps1 launch [files...]      Starts the installed build (app\current) with the channel's
-#                                 settings folder. The "BlenderM" shortcut runs this.
+#                                 settings folder. The "Blender Brew <version>" shortcut runs this.
 #   hr.ps1 swap -WaitPid <pid>    Started by Blender after it staged a new build (app\staged).
 #              [-Open <file>]     Waits for Blender to close, swaps the builds (one previous build
 #                                 is kept), starts the new one and waits for its health marker.
@@ -75,6 +75,25 @@ function Get-BlenderVersion {
   if ($dir) { return $dir.Name } else { return '' }
 }
 
+# "Blender Brew 5.3": the name follows the Blender release the build is based on.
+function App-Name {
+  $version = Get-BlenderVersion
+  if ($version) { return "Blender Brew $version" } else { return 'Blender Brew' }
+}
+
+# Renames the Start menu and desktop shortcuts when the Blender release changed (5.3 -> 5.4).
+function Sync-Shortcuts {
+  $want = (App-Name) + '.lnk'
+  foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
+    Get-ChildItem -LiteralPath $dir -Filter 'Blender Brew*.lnk' -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -ne $want } | ForEach-Object {
+        $target = Join-Path $dir $want
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $_.FullName -Force }
+        else { Rename-Item -LiteralPath $_.FullName -NewName $want }
+      }
+  }
+}
+
 function Short([string]$Commit) { if ($Commit.Length -ge 7) { $Commit.Substring(0, 7) } else { $Commit } }
 
 # Starts app\current for a channel. Returns the process (cmd.exe, which lives as long as Blender
@@ -95,6 +114,7 @@ function Start-Blender([string]$Channel, [string]$Commit, [string[]]$Files) {
   $psi.EnvironmentVariables['BLENDER_HR_HOME'] = $HrHome
   $psi.EnvironmentVariables['BLENDER_HR_COMMIT'] = $Commit
   $psi.EnvironmentVariables['BLENDER_HR_CHANNEL'] = $Channel
+  $psi.EnvironmentVariables['BLENDER_HR_APP_NAME'] = App-Name
 
   # Each channel has its own settings folder, so the official Blender on this PC is never
   # touched: Stable starts as a copy of the official Blender's settings (read only, once),
@@ -176,6 +196,7 @@ function Invoke-Swap {
     Set-Field $state 'event' ([pscustomobject]@{ kind = 'updated'; commit = $commit; message = $message })
     Write-State $state
     Write-Log "updated to $commit"
+    try { Sync-Shortcuts } catch { Write-Log "could not rename the shortcuts: $_" }
     return
   }
 
@@ -205,7 +226,7 @@ try {
   Write-Log "error: $_"
   if ($Mode -ne 'swap') {
     Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show("$_", 'BlenderM') | Out-Null
+    [System.Windows.MessageBox]::Show("$_", 'Blender Brew') | Out-Null
   }
   exit 1
 }

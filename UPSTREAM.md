@@ -81,7 +81,8 @@ the same commit. Format:
   quick test, then restarts into it. A crash on launch rolls back to the previous build and flags
   the commit; failed builds and crashes become GitHub issues. Both channels have their own
   settings folder (`data\stable`, `data\experimental`): Stable is copied once from the official
-  Blender's settings, Experimental from Stable. The shortcut is "BlenderM"; .blend files stay
+  Blender's settings, Experimental from Stable. The app is called "Blender Brew <version>" (shortcut and
+  window title follow the build's release, e.g. "Blender Brew 5.3"); .blend files stay
   with the official Blender. Only active when started from that shortcut (`BLENDER_HR_HOME` set),
   so plain builds behave like upstream.
 - Why: Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is
@@ -90,12 +91,15 @@ the same commit. Format:
   file associations.
 - Files: `scripts/startup/hr_update/` (new Python package: `__init__.py` UI and timer,
   `engine.py` git/build/state, `icons/` with its own `.gitattributes`), `scripts/fork/hr.ps1`
-  (launcher and swap helper), `scripts/fork/setup.ps1` (one-time setup). No upstream file is
-  edited.
+  (launcher and swap helper), `scripts/fork/setup.ps1` (one-time setup). One upstream edit:
+  `source/blender/windowmanager/intern/wm_window.cc` (`/* fork: */` lines in
+  `wm_window_title_text`: the window title uses `BLENDER_HR_APP_NAME` from the launcher instead
+  of "Blender <version>" when it is set).
 - On sync: nothing to merge. Check that `TOPBAR_HT_upper_bar` still exists (the button is appended
   to it), that `make.bat` still accepts `ninja sccache <vs> builddir <dir>` and `update`, that the
   build still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
-  folder. If upstream ships its own updater, keep it switched off.
+  folder. If upstream ships its own updater, keep it switched off. If upstream reworks
+  `wm_window_title_text`, put the app-name swap back where "Blender" and the version are added.
 
 ### Duplicate names (since 2026-12-04)
 - What: copies are numbered `Name_01`, `Name_02` (the original too) instead of `Name`,
@@ -122,7 +126,7 @@ the same commit. Format:
   is renamed right after.
 - Settings: Preferences › Editing › Duplicate Names (Number Duplicates, Delimiter, Digits, Data
   Follows Object, Scene Tags, which kinds of data), stored in `<config>/hr_naming.json` in each
-  channel's user folder (`%LOCALAPPDATA%\BlenderM\data\experimental\config`,
+  channel's user folder (`%LOCALAPPDATA%\BlenderBrew\data\experimental\config`,
   Stable: `...\data\stable\config`). Nothing is written to .blend files except the names.
 - Commits: `3fa46eed` (phase 1, numbering), `9a2dfabc` (removal notes), phase 2 (scene tags, the
   commit that adds this line), and later updates of this entry.

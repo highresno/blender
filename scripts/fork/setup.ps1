@@ -2,19 +2,23 @@
 #
 #   irm https://raw.githubusercontent.com/highresno/blender/experimental/scripts/fork/setup.ps1 | iex
 #
-# Puts everything in %LOCALAPPDATA%\BlenderM (C:\BlenderM if that path has a space, which
+# Puts everything in %LOCALAPPDATA%\BlenderBrew (C:\BlenderBrew if that path has a space, which
 # Blender's build does not allow): a checkout of the repository, the build folder (ninja +
 # sccache, so later builds only compile what changed), the installed build and the launcher.
 # Installs missing build tools with winget (Visual Studio 2022 Build Tools with C++, CMake, Ninja,
-# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "BlenderM" to the
+# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "Blender Brew <version>" to the
 # Start menu and the desktop. Safe to run again: it rebuilds incrementally and refreshes the
 # launcher, and keeps your channel and settings. Works in Windows PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'
 $Repo = 'https://github.com/highresno/blender'
 
-$HrHome = Join-Path $env:LOCALAPPDATA 'BlenderM'
-if ($HrHome -match ' ') { $HrHome = 'C:\BlenderM' }
+$HrHome = Join-Path $env:LOCALAPPDATA 'BlenderBrew'
+if ($HrHome -match ' ') { $HrHome = 'C:\BlenderBrew' }
+# Earlier names of this app's folder: move it over once (the build cache is kept).
+foreach ($old in @((Join-Path $env:LOCALAPPDATA 'BlenderM'), 'C:\BlenderM')) {
+  if ((Test-Path $old) -and -not (Test-Path $HrHome)) { Move-Item -LiteralPath $old -Destination $HrHome }
+}
 $Src = Join-Path $HrHome 'src'
 $Build = Join-Path $HrHome 'build'
 $StatePath = Join-Path $HrHome 'state.json'
@@ -140,10 +144,17 @@ $json = $state | ConvertTo-Json -Depth 10
 
 Step 'Adding shortcuts'
 $shell = New-Object -ComObject WScript.Shell
-# "BlenderM", so it never replaces the official Blender's shortcuts. File associations are
-# left alone: .blend files keep opening in the official Blender.
+# "Blender Brew 5.3" (follows the Blender release), so it never replaces the official Blender's
+# shortcuts. File associations are left alone: .blend files keep opening in the official Blender.
+$version = (Get-ChildItem -LiteralPath $Current -Directory | Where-Object { $_.Name -match '^\d+\.\d+$' } |
+  Select-Object -First 1).Name
+$AppName = if ($version) { "Blender Brew $version" } else { 'Blender Brew' }
 foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-  $lnk = $shell.CreateShortcut((Join-Path $dir 'BlenderM.lnk'))
+  foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter '*.lnk' -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -eq 'BlenderM.lnk' -or ($_.Name -like 'Blender Brew*.lnk' -and $_.Name -ne "$AppName.lnk") })) {
+    Remove-Item -LiteralPath $old.FullName -Force
+  }
+  $lnk = $shell.CreateShortcut((Join-Path $dir "$AppName.lnk"))
   $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$HrHome\hr.ps1`" launch"
   $lnk.WorkingDirectory = $HrHome
@@ -154,4 +165,4 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'), [Environment]::GetF
 }
 
 Write-Host ''
-Write-Host "Ferdig. Start 'BlenderM' fra startmenyen eller skrivebordet." -ForegroundColor Green
+Write-Host "Ferdig. Start '$AppName' fra startmenyen eller skrivebordet." -ForegroundColor Green
