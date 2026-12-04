@@ -93,6 +93,27 @@ the same commit. Format:
   build still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
   folder. If upstream ships its own updater, keep it switched off.
 
+### Duplicate names (since 2026-12-04)
+- What: copies are numbered `Name_01`, `Name_02` (the original too) instead of `Name`,
+  `Name.001`. Auto digits grow for the whole group (01 under 10, 001 from 10, 0001 from 100) or
+  are fixed (01/001/0001); the delimiter is a setting. Object data used by one object gets the
+  object's name. "Renumber" in the Outliner context menus closes gaps. Settings in Preferences ›
+  Editing › Duplicate Names (stored in `<config>/hr_naming.json`, per channel). Linked, override
+  and asset data-blocks and names typed by hand are never touched; old files are left as they
+  are until something in them is copied. The renaming is its own undo step, and undo/redo step
+  over the in-between `.001` state.
+- Why: Magnus hates `.001` names; he wants sortable, evenly padded numbers. Phase 2 (planned)
+  adds a scene tag (`Name_01@Scene`, grey in the Outliner) so full scene copies do not need
+  numbers at all. Plan: https://claude.ai/artifact/M3PqBcTk6mYVVosE71DZgs
+- Files: `scripts/startup/hr_naming/` (new Python package: `__init__.py` handlers, timer,
+  operator, preferences panel; `rules.py` naming rules without bpy). No upstream file is edited;
+  Blender's own unique-name code (`main_namemap.cc`) still produces `.001`, which is renamed right
+  after.
+- On sync: check that `Window.modal_operators`, `ID.session_uid`, the `undo_post`/`redo_post`/
+  `depsgraph_update_post` handlers and the Outliner menus `OUTLINER_MT_object`,
+  `OUTLINER_MT_collection`, `OUTLINER_MT_context_menu`, `OUTLINER_MT_id_data` still exist. If
+  upstream changes the `.001` format (`id_name_final_build`), update `BLENDER_SUFFIX` in `rules.py`.
+
 ## Log
 
 ### 2026-12-04: base v5.3.0
