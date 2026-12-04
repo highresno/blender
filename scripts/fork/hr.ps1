@@ -112,6 +112,13 @@ function Start-Blender([string]$Channel, [string]$Commit, [string[]]$Files) {
   $psi.CreateNoWindow = $true
   $psi.WorkingDirectory = $Current
   $psi.EnvironmentVariables['BLENDER_HR_HOME'] = $HrHome
+  # The build tools setup.ps1 downloaded (CMake, Ninja, sccache), for the update button's builds.
+  foreach ($bin in @(Get-ChildItem -Path (Join-Path $HrHome 'tools') -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+      ForEach-Object { $_.DirectoryName } | Sort-Object -Unique)) {
+    if (($psi.EnvironmentVariables['PATH'] -split ';') -notcontains $bin) {
+      $psi.EnvironmentVariables['PATH'] = $psi.EnvironmentVariables['PATH'] + ';' + $bin
+    }
+  }
   $psi.EnvironmentVariables['BLENDER_HR_COMMIT'] = $Commit
   $psi.EnvironmentVariables['BLENDER_HR_CHANNEL'] = $Channel
   $psi.EnvironmentVariables['BLENDER_HR_APP_NAME'] = App-Name

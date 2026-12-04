@@ -5,9 +5,9 @@
 # Puts everything in %LOCALAPPDATA%\BlenderBrew (C:\BlenderBrew if that path has a space, which
 # Blender's build does not allow): a checkout of the repository, the build folder (ninja +
 # sccache, so later builds only compile what changed), the installed build and the launcher.
-# Installs missing build tools with winget (Visual Studio 2022 Build Tools with C++, CMake, Ninja,
-# sccache, Git, GitHub CLI). The first build takes 30-90 minutes; then it adds "Blender Brew <version>" to the
-# Start menu and the desktop. Safe to run again: it rebuilds incrementally and refreshes the
+# Installs missing build tools (CMake, Ninja and sccache as portable zips in the app folder; Visual
+# Studio 2022 Build Tools with C++ from Microsoft's installer). The first build takes 30-90
+# minutes; then it adds "Blender Brew <version>" to the Start menu and the desktop. Safe to run again: it rebuilds incrementally and refreshes the
 # launcher, and keeps your channel and settings. Works in Windows PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'
@@ -45,31 +45,76 @@ function Find-VS {
 }
 
 # ---- Build tools
+# CMake, Ninja and sccache are downloaded as portable zips into the app folder (no admin, no
+# winget). Visual Studio Build Tools come from Microsoft's installer. winget is only used, when it
+# works, for Git and the GitHub CLI.
 Step 'Checking build tools'
 Refresh-Path
-$need = @()
-if (-not (Have 'git')) { $need += 'Git.Git' }
-if (-not (Have 'cmake')) { $need += 'Kitware.CMake' }
-if (-not (Have 'ninja')) { $need += 'Ninja-build.Ninja' }
-if (-not (Have 'sccache')) { $need += 'Mozilla.sccache' }
-if (-not (Have 'gh')) { $need += 'GitHub.cli' }
-$vs = Find-VS
-if (-not $vs) { $need += 'Microsoft.VisualStudio.2022.BuildTools' }
+$Tools = Join-Path $HrHome 'tools'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($need.Count -gt 0) {
-  if (-not (Have 'winget')) {
-    throw ("winget is missing. Install these and run the setup again: " + ($need -join ', '))
+$Portable = @(
+  @{ Tool = 'cmake'; Url = 'https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip'; Bin = 'cmake\cmake-3.31.6-windows-x86_64\bin'; Dir = 'cmake' },
+  @{ Tool = 'ninja'; Url = 'https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip'; Bin = 'ninja'; Dir = 'ninja' },
+  @{ Tool = 'sccache'; Url = 'https://github.com/mozilla/sccache/releases/download/v0.10.0/sccache-v0.10.0-x86_64-pc-windows-msvc.zip'; Bin = 'sccache\sccache-v0.10.0-x86_64-pc-windows-msvc'; Dir = 'sccache' }
+)
+$ToolPaths = @()
+foreach ($p in $Portable) {
+  $bin = Join-Path $Tools $p.Bin
+  $ToolPaths += $bin
+  if (Have $p.Tool) { continue }
+  if (-not (Test-Path (Join-Path $bin ($p.Tool + '.exe')))) {
+    Step "Downloading $($p.Tool)"
+    $zip = Join-Path $env:TEMP ($p.Tool + '-blenderbrew.zip')
+    Invoke-WebRequest -Uri $p.Url -OutFile $zip -UseBasicParsing
+    $dest = Join-Path $Tools $p.Dir
+    if (Test-Path $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+    Remove-Item -LiteralPath $zip -Force
   }
-  foreach ($id in $need) {
-    Step "Installing $id"
-    $extra = @()
-    if ($id -eq 'Microsoft.VisualStudio.2022.BuildTools') {
-      $extra = @('--override', '--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended')
-    }
-    winget install --id $id -e --source winget --accept-source-agreements --accept-package-agreements @extra
-  }
-  Refresh-Path
+}
+# On PATH for this window and, for the update button, for programs started later.
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$parts = @(); if ($userPath) { $parts = $userPath -split ';' | Where-Object { $_ } }
+$changed = $false
+foreach ($bin in $ToolPaths) {
+  if ((Test-Path $bin) -and ($parts -notcontains $bin)) { $parts += $bin; $changed = $true }
+}
+if ($changed) { [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User') }
+Refresh-Path
+
+function Get-Winget {
+  if (Have 'winget') { return $true }
+  try {
+    Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop
+    Refresh-Path
+    $env:Path += ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')
+  } catch { }
+  return (Have 'winget')
+}
+
+$vs = Find-VS
+if (-not $vs) {
+  Step 'Installing Visual Studio 2022 Build Tools with C++ (about 3 GB, a Microsoft window may ask for permission)'
+  $installer = Join-Path $env:TEMP 'vs_BuildTools.exe'
+  Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vs_BuildTools.exe' -OutFile $installer -UseBasicParsing
+  $proc = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+    '--wait', '--passive', '--norestart', '--add', 'Microsoft.VisualStudio.Workload.VCTools', '--includeRecommended')
+  if ($proc.ExitCode -notin @(0, 3010)) { throw "Visual Studio Build Tools did not install (code $($proc.ExitCode))" }
   $vs = Find-VS
+}
+
+foreach ($pair in @(@('git', 'Git.Git'), @('gh', 'GitHub.cli'))) {
+  if (-not (Have $pair[0])) {
+    if (Get-Winget) {
+      Step "Installing $($pair[1])"
+      winget install --id $pair[1] -e --source winget --accept-source-agreements --accept-package-agreements
+      Refresh-Path
+    } elseif ($pair[0] -eq 'git') {
+      throw 'Git is missing. Install it from https://git-scm.com/download/win and run the setup again.'
+    }
+  }
 }
 foreach ($tool in @('git', 'cmake', 'ninja', 'sccache')) {
   if (-not (Have $tool)) { throw "$tool is still missing. Open a new PowerShell window and run the setup again." }
