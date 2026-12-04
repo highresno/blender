@@ -33,13 +33,17 @@ function Refresh-Path {
 
 function Have([string]$Tool) { [bool](Get-Command $Tool -ErrorAction SilentlyContinue) }
 
+# The make.bat argument for the Visual Studio with C++ tools on this PC: "2022", or "2022b" for
+# the Build Tools (make.bat only finds those when told). $null when there is none.
 function Find-VS {
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
   if (-not (Test-Path $vswhere)) { return $null }
-  $json = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json
+  $json = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json) -join "`n"
   $info = $json | ConvertFrom-Json | Select-Object -First 1
   if (-not $info) { return $null }
-  $year = [string]$info.catalog.productLineVersion
+  $major = ([string]$info.installationVersion).Split('.')[0]
+  $year = @{ '16' = '2019'; '17' = '2022'; '18' = '2026' }[$major]
+  if (-not $year) { return $null }
   if ($info.productId -like '*BuildTools') { $year += 'b' }
   return $year
 }
@@ -153,7 +157,7 @@ Step 'Getting Blender libraries and data files (several GB the first time)'
 Push-Location $Src
 try {
   # "y": Blender asks once whether to download the libraries.
-  'y' | cmd /c make.bat update
+  'y' | cmd /c make.bat update $vs
   if ($LASTEXITCODE -ne 0) { throw 'make update failed' }
 
   Step "Building $($Sha.Substring(0,7)) (the first build takes 30-90 minutes; later ones only build what changed)"

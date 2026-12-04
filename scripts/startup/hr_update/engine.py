@@ -289,8 +289,9 @@ def vs_args():
         return []
     if not info:
         return []
-    year = str(info.get("catalog", {}).get("productLineVersion", ""))
-    if year not in {"2019", "2022", "2026"}:
+    major = str(info.get("installationVersion", "")).split(".")[0]
+    year = {"16": "2019", "17": "2022", "18": "2026"}.get(major)
+    if not year:
         return []
     build_tools = info.get("productId", "").endswith("BuildTools")
     return [year + ("b" if build_tools else "")]
@@ -414,7 +415,7 @@ class Job:
                     lib_changed = True
             if lib_changed:
                 self._send(FETCH, 1, 6.0, "Updating libraries")
-                code, tail = self._stream(["cmd", "/c", make, "update"], src, log_fh)
+                code, tail = self._stream(["cmd", "/c", make, "update"] + vs_args(), src, log_fh)
                 if code != 0:
                     raise BuildFailed("\n".join(tail[-120:]), log_path)
 
