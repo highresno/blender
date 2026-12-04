@@ -21,7 +21,8 @@ def _scale(context):
 
 
 def _is_layout_node(node):
-    return node.bl_idname != "NodeFrame"
+    # fork: hr_node_preview. Hidden Preview Active helpers are not laid out.
+    return node.bl_idname != "NodeFrame" and "hr_preview" not in node
 
 
 def _box(node, scale, movable):

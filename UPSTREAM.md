@@ -162,6 +162,57 @@ the same commit. Format:
   `rna_nodetree.cc` (or `git revert` the commit "Shift+E in the node editor straightens links"),
   and delete this entry. Nothing else depends on it.
 
+### Preview Active (since 2026-12-04)
+- What: Alt+V (or the eye button at the right of the node editor header) in the Geometry Nodes
+  and Shader editors turns Preview Active on or off. While on, the viewport shows the output of
+  the active node, as if the nodes after it were muted, and follows every click; nothing visible
+  changes in the node tree. Alt+Shift+V shows the node's next output. The viewport shows
+  "Preview: <node> › <output>" in the bottom left. Geometry Nodes: a hidden Viewer node ("HR
+  Preview Viewer") is linked to the active node (a field output also gets the geometry it is
+  used on); the user's own Viewer is left alone and shown again afterwards. Shader (materials,
+  top level only): a hidden Material Output ("HR Preview Output", target = the current engine)
+  becomes the active output, with a hidden Emission ("HR Preview Emission") for colors, values
+  and vectors; it waits 0.2 s after the last click before the material recompiles. Off: helpers
+  are deleted and the previous active output comes back. The on/off state lives only in memory
+  (always off after a restart).
+- Safety: helpers are removed before every save (`save_pre`) and on every file load
+  (`load_post`, also for autosaves and appended data); copies of materials or node groups made
+  while on are cleaned; undo/redo re-syncs; a final render (F12, animation) never uses the hidden
+  output (`G.is_rendering` check in C++), and materials are recompiled after a render. Linked
+  data and node groups inside materials are not previewed (phase 2: shader node groups, World,
+  Light). Plan: https://claude.ai/artifact/AFEGGG7wv1ujC9A5LYcr16
+- Why: Magnus wants to see exactly what one node produces without Node Wrangler's visible viewer
+  (which never links back) and without muting (wrong branch at Join/Mix, black in shaders).
+- Files:
+  - `scripts/startup/hr_node_preview/__init__.py` (new Python package: operators, timer, header
+    button, viewport label, handlers, keymap).
+  - `source/blender/blenkernel/intern/node.cc`: `/* fork: hr_node_preview */` block before
+    `node_link_is_hidden()` (static `hr_node_is_preview_helper`) and two lines inside it: links
+    to or from helper nodes count as hidden (drawing, link picking, drop-on-link, copy).
+  - `source/blender/editors/space_node/node_draw.cc`: static `hr_node_is_preview_helper` before
+    `node_update_nodetree()`, a block at the end of its node loop giving helpers empty
+    `draw_bounds` (culled, not clickable/selectable/framed, sockets not pickable), and a skip in
+    `find_bounds_by_zone_recursive()` so zones ignore helpers.
+  - `source/blender/nodes/shader/node_shader_tree.cc`: `#include "BKE_idprop.hh"` and a skip in
+    `ntreeShaderOutputNode()` while `G.is_rendering`.
+  - `scripts/startup/hr_node_straighten/__init__.py`: `_is_layout_node()` skips helpers.
+  - Marker: helper nodes carry the custom property `hr_preview` (the C++ only checks that key).
+    No settings, nothing in preferences, nothing left in .blend files.
+- On sync: if one of the three C++ files conflicts, re-add the `fork: hr_node_preview` lines
+  (`git grep -n hr_node_preview`). Check that `node_update_nodetree()` still computes
+  `draw_bounds` before drawing and that culling, selection and socket picking still use them;
+  that `node_link_is_hidden()` is still the one check for hidden links; that
+  `ntreeShaderOutputNode()` is still how EEVEE and Cycles pick the output; and that Python still
+  has `bpy.ops.node.activate_viewer` (with a `node` context member), `viewer_items`,
+  `links.new(..., handle_dynamic_sockets=True)`, `node_tree_sub_type` and `location_absolute`.
+  If upstream gets a real shader viewer or its own "preview active node", consider switching.
+- Commits: "Alt+V shows the active node's result in the viewport" (find with
+  `git log --grep "active node's result"`).
+- Remove: delete `scripts/startup/hr_node_preview/`, delete every `fork: hr_node_preview` block
+  (`git grep -n hr_node_preview`: node.cc, node_draw.cc, node_shader_tree.cc, the line in
+  hr_node_straighten) or `git revert` the commit above, and delete this entry. Files saved with
+  it never contain helpers, so nothing else needs cleaning.
+
 ## Log
 
 ### 2026-12-04: base v5.3.0

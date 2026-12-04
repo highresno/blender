@@ -1,0 +1,656 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# fork: Preview Active (Alt+V in the Geometry Nodes and Shader editors, eye button in the header).
+# While on, the viewport shows the output of the active node, as if everything after it were
+# muted, without any visible change in the node tree. Geometry Nodes: a hidden Viewer node linked
+# to the active node. Shader: a hidden Material Output (plus a hidden Emission for colors, values
+# and vectors) set as the active output. Helper nodes carry the custom property "hr_preview"; fork
+# C++ in node.cc and node_draw.cc hides them and their links, node_shader_tree.cc keeps them out
+# of final renders. See UPSTREAM.md › Local changes › Preview Active.
+
+import time
+import traceback
+
+import bpy
+from bpy.app.handlers import persistent
+from bpy.types import Operator
+
+MARK = "hr_preview"  # Custom property on every helper node (read by the fork C++).
+RESTORE = "hr_restore"  # On the helper output/viewer: what to give back when preview ends.
+NAME_VIEWER = "HR Preview Viewer"
+NAME_OUTPUT = "HR Preview Output"
+NAME_EMISSION = "HR Preview Emission"
+
+TICK = 0.1  # Seconds between checks of the active node, only while preview is on.
+SHADER_DELAY = 0.2  # Wait after the last click before a shader recompiles.
+
+GEOMETRY = 'GeometryNodeTree'
+SHADER = 'ShaderNodeTree'
+
+# Nodes that show nothing of their own.
+SKIP_NODES = {
+    "NodeFrame", "NodeGroupOutput", "GeometryNodeViewer", "ShaderNodeOutputMaterial",
+    "ShaderNodeOutputWorld", "ShaderNodeOutputLight", "ShaderNodeOutputAOV",
+    "ShaderNodeOutputLineStyle",
+}
+# Socket.type -> viewer item type.
+VIEWER_TYPES = {
+    'GEOMETRY': 'GEOMETRY', 'VALUE': 'FLOAT', 'INT': 'INT', 'BOOLEAN': 'BOOLEAN',
+    'VECTOR': 'VECTOR', 'RGBA': 'RGBA', 'ROTATION': 'ROTATION', 'MATRIX': 'MATRIX',
+    'STRING': 'STRING', 'MENU': 'MENU', 'BUNDLE': 'BUNDLE', 'CLOSURE': 'CLOSURE',
+    'INT_VECTOR': 'INT_VECTOR',
+}
+SHADER_TYPES = {'SHADER', 'RGBA', 'VALUE', 'VECTOR', 'INT', 'BOOLEAN'}
+
+_state = {
+    "on": False,
+    "label": "",
+    "managed": set(),  # session_uid of trees that hold helpers.
+    "pending": {},  # tree session_uid -> (wanted, first seen) for the shader delay.
+    "node_counts": {},  # tree session_uid -> node count at the last stray-helper scan.
+    "refresh": False,  # A render ran: recompile previewed materials.
+    "id_count": -1,  # Materials + node groups: a change means copies may carry helpers.
+}
+_socket_choice = {}  # (tree session_uid, node name) -> output identifier picked with Alt+Shift+V.
+_draw_handle = None
+
+
+def is_helper(node):
+    return node is not None and MARK in node
+
+
+# -----------------------------------------------------------------------------
+# Picking what to show
+
+
+def _real_links(socket):
+    return [link for link in socket.links if not is_helper(link.to_node) and not link.is_muted]
+
+
+def _candidate_outputs(node, tree_type):
+    if node is None or is_helper(node) or node.bl_idname in SKIP_NODES:
+        return []
+    allowed = VIEWER_TYPES if tree_type == GEOMETRY else SHADER_TYPES
+    return [s for s in node.outputs
+            if s.enabled and not s.hide and s.bl_idname != "NodeSocketVirtual" and s.type in allowed]
+
+
+def _pick_socket(tree, node, tree_type):
+    outputs = _candidate_outputs(node, tree_type)
+    if not outputs:
+        return None
+    chosen = _socket_choice.get((tree.session_uid, node.name))
+    for s in outputs:
+        if s.identifier == chosen:
+            return s
+    for s in outputs:
+        if s.select:
+            return s
+    for s in outputs:
+        if _real_links(s):
+            return s
+    return outputs[0]
+
+
+def _label(node, socket):
+    name = node.label or node.name
+    if len([s for s in node.outputs if s.enabled and not s.hide]) > 1:
+        name += " › " + socket.name
+    return name
+
+
+# -----------------------------------------------------------------------------
+# Helpers in a tree
+
+
+def _helpers(tree):
+    return [n for n in (tree.nodes.get(NAME_VIEWER), tree.nodes.get(NAME_OUTPUT),
+                        tree.nodes.get(NAME_EMISSION)) if is_helper(n)]
+
+
+def _new_helper(tree, idname, name, near):
+    active = tree.nodes.active
+    node = tree.nodes.new(idname)
+    node[MARK] = 1
+    node.name = name
+    node.label = "Preview"
+    node.select = False
+    node.hide = False
+    node.parent = None
+    if near is not None:
+        loc = near.location_absolute
+        node.location = (loc.x + near.width + 80.0, loc.y)
+    tree.nodes.active = active
+    return node
+
+
+def _stray_scan(tree):
+    """Remove helpers that are not ours (pasted or appended copies). Only when nodes were added."""
+    uid = tree.session_uid
+    count = len(tree.nodes)
+    if _state["node_counts"].get(uid) == count:
+        return
+    _state["node_counts"][uid] = count
+    ours = {NAME_VIEWER, NAME_OUTPUT, NAME_EMISSION}
+    strays = [n for n in tree.nodes if is_helper(n) and n.name not in ours]
+    for n in strays:
+        tree.nodes.remove(n)
+    if strays:
+        _state["node_counts"][uid] = len(tree.nodes)
+
+
+def _remove_links_to(tree, node):
+    for socket in node.inputs:
+        for link in list(socket.links):
+            tree.links.remove(link)
+
+
+def _context_for(tree):
+    """A (window, area, region) showing this tree, for operators that need a node editor."""
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type != 'NODE_EDITOR':
+                continue
+            space = area.spaces.active
+            if space.edit_tree is not None and space.edit_tree.session_uid == tree.session_uid:
+                region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+                if region is not None:
+                    return window, area, region
+    return None
+
+
+def _activate_viewer(tree, viewer, ctx=None):
+    ctx = ctx or _context_for(tree)
+    if ctx is None:
+        return
+    window, area, region = ctx
+    with bpy.context.temp_override(window=window, area=area, region=region, node=viewer):
+        # undo=False: following the active node must not add undo steps.
+        bpy.ops.node.activate_viewer('EXEC_DEFAULT', False)
+
+
+def clear_tree(tree, ctx=None, restore_viewer=True):
+    """Remove every helper and give back what was active before. Returns True if anything changed."""
+    helpers = [n for n in tree.nodes if is_helper(n)]
+    if not helpers:
+        return False
+    restore = None
+    had_viewer = False
+    for n in helpers:
+        if n.bl_idname == "GeometryNodeViewer":
+            had_viewer = True
+            restore = n.get(RESTORE, 0)
+        elif n.bl_idname.startswith("ShaderNodeOutput"):
+            restore = n.get(RESTORE, "")
+    for n in helpers:
+        tree.nodes.remove(n)
+
+    if tree.bl_idname == SHADER:
+        target = tree.nodes.get(restore) if restore else None
+        if target is None or not target.bl_idname.startswith("ShaderNodeOutput"):
+            target = next((n for n in tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial"), None)
+        if target is not None:
+            target.is_active_output = True
+    elif had_viewer and restore and restore_viewer:
+        # The user had a viewer of their own showing: show it again.
+        theirs = [n for n in tree.nodes if n.bl_idname == "GeometryNodeViewer"]
+        theirs.sort(key=lambda n: not any(s.is_linked for s in n.inputs))
+        if theirs:
+            try:
+                _activate_viewer(tree, theirs[0], ctx)
+            except Exception:
+                traceback.print_exc()
+    _state["node_counts"].pop(tree.session_uid, None)
+    return True
+
+
+def _all_trees():
+    for tree in bpy.data.node_groups:
+        yield tree
+    for collection in (bpy.data.materials, bpy.data.worlds, bpy.data.lights):
+        for data in collection:
+            tree = getattr(data, "node_tree", None)
+            if tree is not None:
+                yield tree
+
+
+def clear_everywhere(keep=(), restore_viewer=False):
+    for tree in list(_all_trees()):
+        if tree.session_uid in keep:
+            continue
+        if tree.library is None and any(is_helper(n) for n in tree.nodes):
+            try:
+                clear_tree(tree, restore_viewer=restore_viewer)
+            except Exception:
+                traceback.print_exc()
+    _state["managed"] &= set(keep)
+    _state["pending"].clear()
+
+
+def _clear_managed(keep=()):
+    gone = _state["managed"] - set(keep)
+    if not gone:
+        return
+    for tree in _all_trees():
+        if tree.session_uid in gone:
+            clear_tree(tree)
+    _state["managed"] -= gone
+
+
+# -----------------------------------------------------------------------------
+# Geometry Nodes
+
+
+def _geometry_input_source(node):
+    for socket in node.inputs:
+        if socket.type == 'GEOMETRY' and socket.is_linked:
+            link = socket.links[0]
+            if not is_helper(link.from_node) and not link.is_muted:
+                return link.from_socket
+    return None
+
+
+def _geometry_for_field(socket):
+    """The geometry a field output is evaluated on: the geometry going into the first node
+    downstream that takes one (e.g. Set Position), else the node's own geometry input."""
+    seen = set()
+    queue = [link.to_node for link in _real_links(socket)]
+    while queue and len(seen) < 50:
+        node = queue.pop(0)
+        if node.name in seen:
+            continue
+        seen.add(node.name)
+        found = _geometry_input_source(node)
+        if found is not None:
+            return found
+        for out in node.outputs:
+            queue.extend(link.to_node for link in _real_links(out))
+    return _geometry_input_source(socket.node)
+
+
+def _sync_geometry(tree, space, ctx):
+    node = tree.nodes.active
+    socket = _pick_socket(tree, node, GEOMETRY)
+    viewer = tree.nodes.get(NAME_VIEWER)
+    if viewer is not None and not is_helper(viewer):
+        viewer = None
+    if socket is None:
+        clear_tree(tree, ctx)
+        return None
+
+    wanted = []
+    if socket.type != 'GEOMETRY':
+        geometry = _geometry_for_field(socket)
+        if geometry is not None:
+            wanted.append(geometry)
+    wanted.append(socket)
+
+    if viewer is not None:
+        have = [(link.from_node.name, link.from_socket.identifier)
+                for s in viewer.inputs for link in s.links]
+        if have == [(s.node.name, s.identifier) for s in wanted]:
+            return _label(node, socket)
+
+    if viewer is None:
+        viewer = _new_helper(tree, "GeometryNodeViewer", NAME_VIEWER, node)
+        # A linked viewer of the user's own was probably showing: show it again afterwards.
+        viewer[RESTORE] = int(any(
+            n.bl_idname == "GeometryNodeViewer" and not is_helper(n) and not n.mute and
+            any(s.is_linked for s in n.inputs) for n in tree.nodes))
+    else:
+        loc = node.location_absolute
+        viewer.location = (loc.x + node.width + 80.0, loc.y)
+
+    _remove_links_to(tree, viewer)
+    viewer.viewer_items.clear()
+    for source in wanted:
+        extend = next((s for s in viewer.inputs if s.bl_idname == "NodeSocketVirtual"), None)
+        if extend is None:
+            break
+        tree.links.new(source, extend, verify_limits=True, handle_dynamic_sockets=True)
+    viewer.mute = False
+    _activate_viewer(tree, viewer, ctx)
+    return _label(node, socket)
+
+
+# -----------------------------------------------------------------------------
+# Shader
+
+
+def _engine_target(scene):
+    engine = scene.render.engine
+    if engine == 'CYCLES':
+        return 'CYCLES'
+    if engine.startswith('BLENDER_EEVEE'):
+        return 'EEVEE'
+    return 'ALL'
+
+
+def _shader_state(tree):
+    """What the helper output currently shows: (node name, socket identifier, target) or None."""
+    out = tree.nodes.get(NAME_OUTPUT)
+    if out is None or not is_helper(out) or not out.is_active_output:
+        return None
+    for socket in out.inputs:
+        for link in socket.links:
+            src = link.from_node
+            if is_helper(src):
+                for s in src.inputs:
+                    for inner in s.links:
+                        return (inner.from_node.name, inner.from_socket.identifier, out.target)
+                return None
+            return (src.name, link.from_socket.identifier, out.target)
+    return None
+
+
+def _sync_shader(tree, scene):
+    node = tree.nodes.active
+    socket = _pick_socket(tree, node, SHADER)
+    if socket is None:
+        clear_tree(tree)
+        _state["pending"].pop(tree.session_uid, None)
+        return None
+
+    target = _engine_target(scene)
+    wanted = (node.name, socket.identifier, target)
+    if _shader_state(tree) == wanted:
+        _state["pending"].pop(tree.session_uid, None)
+        return _label(node, socket)
+
+    # Wait until the clicking stops: every change recompiles the material.
+    now = time.monotonic()
+    pending = _state["pending"].get(tree.session_uid)
+    if pending is None or pending[0] != wanted:
+        _state["pending"][tree.session_uid] = (wanted, now)
+        if _shader_state(tree) is not None:
+            return _state["label"]
+    elif now - pending[1] < SHADER_DELAY:
+        return _state["label"]
+    _state["pending"].pop(tree.session_uid, None)
+
+    out = tree.nodes.get(NAME_OUTPUT)
+    if out is None or not is_helper(out):
+        current = next((n for n in tree.nodes
+                        if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output), None)
+        out = _new_helper(tree, "ShaderNodeOutputMaterial", NAME_OUTPUT, node)
+        out[RESTORE] = current.name if current is not None else ""
+    out.target = target
+    _remove_links_to(tree, out)
+
+    emission = tree.nodes.get(NAME_EMISSION)
+    if socket.type == 'SHADER':
+        if emission is not None and is_helper(emission):
+            tree.nodes.remove(emission)
+        to = out.inputs["Volume"] if socket.name == "Volume" else out.inputs["Surface"]
+        tree.links.new(socket, to)
+    else:
+        if emission is None or not is_helper(emission):
+            emission = _new_helper(tree, "ShaderNodeEmission", NAME_EMISSION, node)
+        _remove_links_to(tree, emission)
+        emission.inputs["Strength"].default_value = 1.0
+        tree.links.new(socket, emission.inputs["Color"])
+        tree.links.new(emission.outputs[0], out.inputs["Surface"])
+    out.is_active_output = True
+    return _label(node, socket)
+
+
+# -----------------------------------------------------------------------------
+# The loop
+
+
+def _editable(tree, owner):
+    for data in (tree, owner):
+        if data is None:
+            continue
+        if data.library is not None or not getattr(data, "is_editable", True):
+            return False
+    return True
+
+
+def _sync_all():
+    if bpy.app.is_job_running('RENDER'):
+        return
+    seen = set()
+    label = ""
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type != 'NODE_EDITOR':
+                continue
+            space = area.spaces.active
+            tree = space.edit_tree
+            if tree is None or space.tree_type not in {GEOMETRY, SHADER}:
+                continue
+            region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+            if region is None:
+                continue
+            if space.tree_type == GEOMETRY:
+                if getattr(space, "node_tree_sub_type", 'MODIFIER') == 'TOOL':
+                    continue
+                if not _editable(tree, None):
+                    label = label or "Preview Active: linked node tree"
+                    continue
+                tree_label = None
+                if tree.session_uid not in seen:
+                    _stray_scan(tree)
+                    tree_label = _sync_geometry(tree, space, (window, area, region))
+            else:
+                material = space.id
+                if space.shader_type != 'OBJECT' or not isinstance(material, bpy.types.Material):
+                    continue
+                if not _editable(space.node_tree, material):
+                    label = label or "Preview Active: linked material"
+                    continue
+                if tree != space.node_tree:
+                    label = label or "Preview Active: not inside node groups yet"
+                    continue
+                tree_label = None
+                if tree.session_uid not in seen:
+                    _stray_scan(tree)
+                    tree_label = _sync_shader(tree, window.scene)
+            seen.add(tree.session_uid)
+            for n in _helpers(tree):
+                if n.select:
+                    n.select = False
+            if tree_label and not label:
+                label = "Preview: " + tree_label
+    # Trees no longer shown, or left by going in or out of a group: back to normal.
+    _clear_managed(keep=seen)
+    # A copied material or node group carries the helpers along: clean the copy.
+    id_count = len(bpy.data.materials) + len(bpy.data.node_groups)
+    if id_count != _state["id_count"]:
+        _state["id_count"] = id_count
+        clear_everywhere(keep=seen)
+    _state["managed"] |= {uid for uid in seen}
+    if _state["refresh"]:
+        _state["refresh"] = False
+        for tree in _all_trees():
+            if tree.session_uid in seen and tree.bl_idname == SHADER:
+                tree.update_tag()
+    if label != _state["label"]:
+        _state["label"] = label
+        _redraw_views()
+
+
+def _tick():
+    if not _state["on"]:
+        return None
+    try:
+        _sync_all()
+    except Exception:
+        traceback.print_exc()
+    return TICK
+
+
+def _redraw_views():
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type in {'VIEW_3D', 'NODE_EDITOR'}:
+                area.tag_redraw()
+
+
+def set_on(on, ctx=None):
+    _state["on"] = on
+    if on:
+        _state["id_count"] = -1
+        if not bpy.app.timers.is_registered(_tick):
+            bpy.app.timers.register(_tick, first_interval=0.0, persistent=True)
+    else:
+        _state["label"] = ""
+        _clear_managed()
+        _state["pending"].clear()
+    _redraw_views()
+
+
+# -----------------------------------------------------------------------------
+# Operators and UI
+
+
+def _editor_poll(context):
+    space = context.space_data
+    return (space is not None and space.type == 'NODE_EDITOR' and
+            space.tree_type in {GEOMETRY, SHADER} and space.edit_tree is not None)
+
+
+class NODE_OT_hr_preview_active(Operator):
+    """Show the active node's result in the viewport, as if the nodes after it were muted. \
+Nothing in the node tree changes"""
+    bl_idname = "node.hr_preview_active"
+    bl_label = "Preview Active"
+    # No UNDO: turning preview on or off is not an edit.
+
+    @classmethod
+    def poll(cls, context):
+        return _editor_poll(context)
+
+    def execute(self, context):
+        set_on(not _state["on"])
+        return {'FINISHED'}
+
+
+class NODE_OT_hr_preview_next_output(Operator):
+    """Preview the next output of the active node"""
+    bl_idname = "node.hr_preview_next_output"
+    bl_label = "Preview Next Output"
+
+    @classmethod
+    def poll(cls, context):
+        return _state["on"] and _editor_poll(context) and context.space_data.edit_tree.nodes.active
+
+    def execute(self, context):
+        space = context.space_data
+        tree = space.edit_tree
+        node = tree.nodes.active
+        outputs = _candidate_outputs(node, space.tree_type)
+        if len(outputs) < 2:
+            return {'CANCELLED'}
+        current = _pick_socket(tree, node, space.tree_type)
+        index = next((i for i, s in enumerate(outputs) if s == current), -1)
+        _socket_choice[(tree.session_uid, node.name)] = outputs[(index + 1) % len(outputs)].identifier
+        _sync_all()
+        return {'FINISHED'}
+
+
+def draw_header(self, context):
+    if not _editor_poll(context):
+        return
+    on = _state["on"]
+    self.layout.operator(NODE_OT_hr_preview_active.bl_idname, text="",
+                         icon='HIDE_OFF' if on else 'HIDE_ON', depress=on)
+
+
+def _draw_viewport_label():
+    text = _state["label"]
+    if not _state["on"] or not text:
+        return
+    import blf
+    scale = bpy.context.preferences.system.ui_scale
+    font = 0
+    blf.size(font, 12.0 * scale)
+    blf.color(font, 1.0, 0.75, 0.3, 0.9)
+    blf.enable(font, blf.SHADOW)
+    blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)
+    blf.position(font, 16.0 * scale, 14.0 * scale, 0.0)
+    blf.draw(font, text)
+    blf.disable(font, blf.SHADOW)
+
+
+# -----------------------------------------------------------------------------
+# Never save, render or keep a preview by accident
+
+
+@persistent
+def _on_save_pre(*_args):
+    # A saved file must never carry the preview: the helpers come back on the next tick.
+    clear_everywhere()
+
+
+@persistent
+def _on_load_post(*_args):
+    # Files saved by a crash, autosave or another tool can hold helpers: always clean up.
+    _socket_choice.clear()
+    _state["node_counts"].clear()
+    clear_everywhere()
+
+
+@persistent
+def _on_undo_post(*_args):
+    _state["node_counts"].clear()
+    if not _state["on"]:
+        clear_everywhere()
+
+
+@persistent
+def _on_render_end(*_args):
+    # Runs in the render thread: only set a flag; the tick recompiles previewed materials.
+    _state["refresh"] = True
+
+
+_handlers = (
+    ("save_pre", _on_save_pre),
+    ("load_post", _on_load_post),
+    ("undo_post", _on_undo_post),
+    ("redo_post", _on_undo_post),
+    ("render_complete", _on_render_end),
+    ("render_cancel", _on_render_end),
+)
+
+classes = (
+    NODE_OT_hr_preview_active,
+    NODE_OT_hr_preview_next_output,
+)
+
+addon_keymaps = []
+
+
+def register():
+    global _draw_handle
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    bpy.types.NODE_HT_header.append(draw_header)
+    for name, fn in _handlers:
+        getattr(bpy.app.handlers, name).append(fn)
+    _draw_handle = bpy.types.SpaceView3D.draw_handler_add(_draw_viewport_label, (), 'WINDOW', 'POST_PIXEL')
+    kc = bpy.context.window_manager.keyconfigs.addon
+    if kc:
+        km = kc.keymaps.new(name="Node Editor", space_type='NODE_EDITOR')
+        kmi = km.keymap_items.new(NODE_OT_hr_preview_active.bl_idname, 'V', 'PRESS', alt=True)
+        addon_keymaps.append((km, kmi))
+        kmi = km.keymap_items.new(NODE_OT_hr_preview_next_output.bl_idname, 'V', 'PRESS', alt=True, shift=True)
+        addon_keymaps.append((km, kmi))
+
+
+def unregister():
+    global _draw_handle
+    set_on(False)
+    for km, kmi in addon_keymaps:
+        km.keymap_items.remove(kmi)
+    addon_keymaps.clear()
+    if _draw_handle is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(_draw_handle, 'WINDOW')
+        _draw_handle = None
+    for name, fn in _handlers:
+        handlers = getattr(bpy.app.handlers, name)
+        if fn in handlers:
+            handlers.remove(fn)
+    bpy.types.NODE_HT_header.remove(draw_header)
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)

@@ -29,6 +29,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_global.hh"
+#include "BKE_idprop.hh" /* fork: hr_node_preview */
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_linestyle.h"
@@ -225,6 +226,11 @@ bNode *ntreeShaderOutputNode(bNodeTree *ntree, int target)
     if (!ELEM(
             node.type_legacy, SH_NODE_OUTPUT_MATERIAL, SH_NODE_OUTPUT_WORLD, SH_NODE_OUTPUT_LIGHT))
     {
+      continue;
+    }
+    /* fork: hr_node_preview. A final render (F12, animation) never uses the hidden output of
+     * Preview Active (custom property "hr_preview"); the material renders as it would without it. */
+    if (G.is_rendering && node.prop && IDP_GetPropertyFromGroup(node.prop, "hr_preview")) {
       continue;
     }
 

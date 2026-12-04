@@ -3724,6 +3724,14 @@ static void comment_node_prepare_for_draw(const bContext &C,
   }
 }
 
+/* fork: hr_node_preview. Helper nodes of Preview Active (custom property "hr_preview", made by
+ * scripts/startup/hr_node_preview) get empty bounds: they are culled when drawing and cannot be
+ * clicked, box/lasso/circle selected, framed (Home) or used for socket picking. */
+static bool hr_node_is_preview_helper(const bNode &node)
+{
+  return node.prop && IDP_GetPropertyFromGroup(node.prop, "hr_preview") != nullptr;
+}
+
 static void node_update_nodetree(const bContext &C,
                                  TreeDrawContext &tree_draw_ctx,
                                  bNodeTree &ntree,
@@ -3756,6 +3764,10 @@ static void node_update_nodetree(const bContext &C,
       else {
         node_update_basis(C, tree_draw_ctx, ntree, node, block);
       }
+    }
+    /* fork: hr_node_preview */
+    if (hr_node_is_preview_helper(node)) {
+      BLI_rctf_init_minmax(&node.runtime->draw_bounds);
     }
   }
 
@@ -4314,6 +4326,9 @@ static void find_bounds_by_zone_recursive(const SpaceNode &snode,
     const bNode *child_node = snode.edittree->node_by_id(child_node_id);
     if (!child_node) {
       /* Can happen when drawing zone errors. */
+      continue;
+    }
+    if (hr_node_is_preview_helper(*child_node)) { /* fork: hr_node_preview */
       continue;
     }
     rctf rect = child_node->runtime->draw_bounds;

@@ -4708,8 +4708,19 @@ void node_remove_socket_links(bNodeTree &ntree, bNodeSocket &sock)
   }
 }
 
+/* fork: hr_node_preview. Helper nodes of Preview Active (marked with the custom property
+ * "hr_preview" by scripts/startup/hr_node_preview) are invisible, so are their links. */
+static bool hr_node_is_preview_helper(const bNode *node)
+{
+  return node && node->prop && IDP_GetPropertyFromGroup(node->prop, "hr_preview") != nullptr;
+}
+
 bool node_link_is_hidden(const bNodeLink &link)
 {
+  /* fork: hr_node_preview */
+  if (hr_node_is_preview_helper(link.fromnode) || hr_node_is_preview_helper(link.tonode)) {
+    return true;
+  }
   return !(link.fromsock->is_visible() && link.tosock->is_visible());
 }
 
