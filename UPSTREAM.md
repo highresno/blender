@@ -113,6 +113,13 @@ the same commit. Format:
   `depsgraph_update_post` handlers and the Outliner menus `OUTLINER_MT_object`,
   `OUTLINER_MT_collection`, `OUTLINER_MT_context_menu`, `OUTLINER_MT_id_data` still exist. If
   upstream changes the `.001` format (`id_name_final_build`), update `BLENDER_SUFFIX` in `rules.py`.
+- Commits: `3fa46eed` (phase 1, numbering), and this entry's own updates.
+- Settings: `<config>/hr_naming.json` in each channel's user folder (Experimental:
+  `%LOCALAPPDATA%\BlenderHR\data\experimental\<version>\config`, Stable: the normal Blender
+  config folder). Nothing is written to .blend files except the names themselves.
+- Remove: delete `scripts/startup/hr_naming/` and this entry in one commit; no upstream file needs
+  restoring. Optionally delete `hr_naming.json` from both config folders. Names already given
+  (`Name_01`) stay in saved files; they are plain names that normal Blender reads as they are.
 
 ## Log
 
