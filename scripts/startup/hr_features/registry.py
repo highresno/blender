@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# fork: hr_features. The one list of Magnus's features (no bpy, so scripts/fork/check_features.py
+# can read it). Every feature has a doc in docs/features/<id>.md. See AGENTS.md › Features.
+
+from collections import namedtuple
+
+# id: the feature's one name in code, docs, `fork: <id>` markers and `Feature: <id>` commit
+#     trailers. For a Python feature it is the package name in scripts/startup/.
+# name: the name Magnus sees (Preferences › Add-ons › Brew Features).
+# switch: True if it can be turned off in Preferences; False for features that must always run.
+# package: the Python package in scripts/startup/, or None (docs/tooling only).
+Feature = namedtuple("Feature", "id name switch package summary")
+
+FEATURES = (
+    Feature("fork_tooling", "Fork Tooling", False, None,
+            "Rules, docs and checks for this copy of Blender."),
+    Feature("hr_features", "Brew Features", False, "hr_features",
+            "This list: turn features on and off, see their errors."),
+    Feature("hr_update", "Updates", False, "hr_update",
+            "Round update button in the top bar, local build, rollback."),
+    Feature("hr_naming", "Duplicate Names", True, "hr_naming",
+            "Copies are named Name_01, Name_02; scene tags Name_01@Scene."),
+    Feature("hr_node_straighten", "Straighten Links", True, "hr_node_straighten",
+            "Shift+E in the node editor straightens links."),
+    Feature("hr_node_preview", "Preview Active", True, "hr_node_preview",
+            "Alt+V shows the active node's result in the viewport."),
+)
+
+BY_ID = {f.id: f for f in FEATURES}
+
+# Environment variable that turns features off for one session without saving:
+# "all" or a comma-separated list of ids (e.g. "hr_naming,hr_node_preview").
+ENV_OFF = "BLENDER_HR_FEATURES_OFF"
+
+
+def doc_path(feature_id):
+    return "docs/features/{}.md".format(feature_id)

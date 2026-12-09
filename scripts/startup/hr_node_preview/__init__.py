@@ -713,7 +713,7 @@ classes = (
 addon_keymaps = []
 
 
-def register():
+def _register():
     global _draw_handle
     for cls in classes:
         bpy.utils.register_class(cls)
@@ -730,7 +730,7 @@ def register():
         addon_keymaps.append((km, kmi))
 
 
-def unregister():
+def _unregister():
     global _draw_handle
     set_on(False)
     for km, kmi in addon_keymaps:
@@ -746,3 +746,9 @@ def unregister():
     bpy.types.NODE_HT_header.remove(draw_header)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+
+
+# fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
+import hr_features  # noqa: E402
+
+register, unregister = hr_features.gate("hr_node_preview", _register, _unregister)

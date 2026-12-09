@@ -715,7 +715,7 @@ HANDLERS = (
 )
 
 
-def register():
+def _register():
     if not ACTIVE:
         return
     load_settings()
@@ -732,7 +732,7 @@ def register():
         bpy.app.timers.register(tick, first_interval=1.0, persistent=True)
 
 
-def unregister():
+def _unregister():
     if not ACTIVE:
         return
     if bpy.app.timers.is_registered(tick):
@@ -748,3 +748,9 @@ def unregister():
     del bpy.types.WindowManager.hr_naming
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+
+
+# fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
+import hr_features  # noqa: E402
+
+register, unregister = hr_features.gate("hr_naming", _register, _unregister)

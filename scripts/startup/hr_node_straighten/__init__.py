@@ -175,7 +175,7 @@ def draw_menu(self, context):
 addon_keymaps = []
 
 
-def register():
+def _register():
     bpy.utils.register_class(NODE_OT_hr_straighten_links)
     bpy.types.NODE_MT_node.append(draw_menu)
     bpy.types.NODE_MT_context_menu.append(draw_menu)
@@ -186,10 +186,16 @@ def register():
         addon_keymaps.append((km, kmi))
 
 
-def unregister():
+def _unregister():
     for km, kmi in addon_keymaps:
         km.keymap_items.remove(kmi)
     addon_keymaps.clear()
     bpy.types.NODE_MT_context_menu.remove(draw_menu)
     bpy.types.NODE_MT_node.remove(draw_menu)
     bpy.utils.unregister_class(NODE_OT_hr_straighten_links)
+
+
+# fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
+import hr_features  # noqa: E402
+
+register, unregister = hr_features.gate("hr_node_straighten", _register, _unregister)
