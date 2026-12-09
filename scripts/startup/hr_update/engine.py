@@ -540,9 +540,16 @@ def start_swap(blender_pid, open_file=""):
     flags = 0x00000008 | 0x00000200 | 0x01000000
     for f in (flags, flags & ~0x01000000):  # a job object may refuse the breakaway
         try:
-            subprocess.Popen(args, cwd=h, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, creationflags=f, close_fds=True)
-            return
+            return subprocess.Popen(args, cwd=h, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, creationflags=f, close_fds=True)
         except OSError:
             if f != flags:
                 raise
+
+
+def stop_helper(proc):
+    """Stops a swap helper that is still waiting (the restart was called off)."""
+    try:
+        _kill_tree(proc)
+    except OSError:
+        pass

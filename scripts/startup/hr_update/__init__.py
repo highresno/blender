@@ -253,17 +253,42 @@ def start_job(quiet=False):
     tag_redraw()
 
 
-def _save_work():
-    """Saves the open file (an untitled one goes to the update home). Returns its path."""
+def _window_context():
+    """A full window context (window, screen, largest area) for operators run from the timer,
+    which otherwise has none: saving and quitting without one is not safe."""
+    wm = bpy.context.window_manager
+    win = bpy.context.window or (wm.windows[0] if wm.windows else None)
+    if win is None:
+        return None
+    screen = win.screen
+    areas = sorted(screen.areas, key=lambda a: a.width * a.height, reverse=True) if screen else []
+    ctx = {"window": win, "screen": screen}
+    if areas:
+        ctx["area"] = areas[0]
+        regions = [r for r in areas[0].regions if r.type == 'WINDOW']
+        if regions:
+            ctx["region"] = regions[0]
+    return ctx
+
+
+def _work_path():
+    """Where the open file is (an untitled one will be saved in the update home)."""
     path = bpy.data.filepath
     if not path:
         folder = os.path.join(E.home(), "unsaved")
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, time.strftime("untitled-%Y%m%d-%H%M%S.blend"))
-        bpy.ops.wm.save_as_mainfile(filepath=path)
-    else:
-        bpy.ops.wm.save_mainfile()
     return path
+
+
+def _save_work(path):
+    """Saves the open file to `path` (its own path, or a new one for an untitled file)."""
+    ctx = _window_context() or {}
+    with bpy.context.temp_override(**ctx):
+        if path != bpy.data.filepath:
+            bpy.ops.wm.save_as_mainfile(filepath=path)
+        else:
+            bpy.ops.wm.save_mainfile()
 
 
 def finish_job(result):
@@ -302,13 +327,21 @@ def finish_job(result):
 
 def restart(result):
     _, commit, message = result
-    open_file = ""
+    # The helper starts first, before anything risky (saving, quitting): it waits for Blender to
+    # close however that happens, even in a crash, then installs the new build and opens the file.
+    save = bpy.data.is_dirty
     try:
-        if bpy.data.is_dirty or S.approved_save:
-            open_file = _save_work() if bpy.data.is_dirty else bpy.data.filepath
-        else:
-            open_file = bpy.data.filepath
+        open_file = _work_path() if save else bpy.data.filepath
+        helper = E.start_swap(os.getpid(), open_file)
+    except OSError as ex:
+        set_notice("failed", "Could not restart", str(ex), actions=("dismiss",))
+        S.approved_save = False
+        return
+    try:
+        if save:
+            _save_work(open_file)
     except Exception as ex:  # noqa: BLE001
+        E.stop_helper(helper)
         set_notice("failed", "Could not save your work", str(ex), actions=("dismiss",))
         S.approved_save = False
         return
@@ -320,18 +353,10 @@ def restart(result):
 
 
 def do_restart():
-    commit, _message, open_file = S.restart_target
-    try:
-        E.start_swap(os.getpid(), open_file)
-    except OSError as ex:
-        S.restart_at = 0.0
-        set_notice("failed", "Could not restart", str(ex), actions=("dismiss",))
+    ctx = _window_context()
+    if ctx is None:
         return
-    wm = bpy.context.window_manager
-    win = wm.windows[0] if wm.windows else None
-    if win is None:
-        return
-    with bpy.context.temp_override(window=win):
+    with bpy.context.temp_override(**ctx):
         bpy.ops.wm.quit_blender()
 
 

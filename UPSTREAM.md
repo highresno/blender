@@ -93,6 +93,9 @@ the same commit. Format:
   exits without its health marker (120 s), so a big file opening slowly is not rolled back.
   Blender and the tools it starts run from the update home, not from `app\current`, so nothing
   holds that folder open. Reports that cannot reach GitHub stay in `logs\reports\`.
+  "Update and restart" starts the swap helper before saving and quitting, so the new build is
+  installed even if Blender crashes while it closes; saving and quitting run with a full window
+  context (they used to run from the timer with only a window).
 - Why: Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is
   pushed, and a broken build can never leave him without a working Blender. He also keeps the
   official Blender 5.3 as his main install: ours must never touch its settings, shortcuts or
