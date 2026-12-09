@@ -24,6 +24,8 @@ FEATURES = (
             "Shift+E in the node editor straightens links."),
     Feature("hr_node_preview", "Preview Active", True, "hr_node_preview",
             "Alt+V shows the active node's result in the viewport."),
+    Feature("hr_node_thumbnails", "Node Previews", True, "hr_node_thumbnails",
+            "Alt+H shows each node's result above it (picture or value)."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}

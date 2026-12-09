@@ -28,3 +28,4 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Scene tag | tag (`@`) | `scripts/startup/hr_naming/rules.py` | `Name_01@Scene` on data in one scene. |
 | Straighten Links | `hr_node_straighten` | `scripts/startup/hr_node_straighten/` | Shift+E in the node editor. |
 | Preview Active | `hr_node_preview` | `scripts/startup/hr_node_preview/` | Alt+V; helper nodes carry `hr_preview`. |
+| Node Previews | `hr_node_thumbnails` | `scripts/startup/hr_node_thumbnails/` | Alt+H; picture (Shader) or value text (Geometry Nodes) above every node. Not the same as Preview Active. |

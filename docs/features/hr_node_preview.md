@@ -90,3 +90,5 @@ node_draw.cc, node_shader_tree.cc, node_socket_tooltip.cc, rna_node_socket.cc, t
 hr_node_straighten) or `git revert` the commits above, remove the row in
 `hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`, and delete this file. Files saved with
 it never contain helpers, so nothing else needs cleaning.
+`hr_node_thumbnails` (Node Previews) reads `NodeSocket.hr_inspect_value()` for its Geometry Nodes
+text: keep that C++ (node_socket_tooltip.cc, rna_node_socket.cc) or remove that feature too.
