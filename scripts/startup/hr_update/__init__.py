@@ -381,6 +381,22 @@ def on_startup():
         E.report("Crashed on launch: {:s}".format(E.short(bad)),
                  "Build `{:s}` crashed on launch (no health marker in time) on Magnus's PC. "
                  "Rolled back to `{:s}` and flagged.\n\n```\n{:s}\n```\n".format(bad, back, log or "(no log)"))
+    elif event.get("kind") == "swap_failed":
+        # The helper could not install the staged build and started this one again.
+        text = event.get("message", "")
+        change_state(lambda s: s.__setitem__("event", None))
+        set_notice("failed", "The update could not be installed",
+                   "You're still on {:s}. The AI has been told.".format(E.short(installed_commit())),
+                   log=text, actions=("retry", "log", "dismiss"))
+        log = ""
+        try:
+            with open(os.path.join(E.home(), "logs", "hr.log"), "r", encoding="utf-8-sig", errors="replace") as fh:
+                log = "".join(fh.readlines()[-60:])
+        except OSError:
+            pass
+        E.report("Update could not be installed",
+                 "The swap helper failed on Magnus's PC and started `{:s}` again.\n\nError: {:s}\n\n"
+                 "hr.log:\n```\n{:s}\n```\n".format(installed_commit(), text, log or "(no log)"))
 
 
 # ---------------------------------------------------------------------------

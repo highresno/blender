@@ -106,9 +106,15 @@ def update_state(fn):
 # ---------------------------------------------------------------------------
 # Running tools without console windows
 
+def _cwd(cwd):
+    # Never Blender's own folder (app\current): a tool still running there would keep the next
+    # update from moving that folder aside.
+    return cwd or home() or None
+
+
 def _popen(args, cwd=None, env=None, **kw):
     return subprocess.Popen(
-        args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+        args, cwd=_cwd(cwd), env=env, stdin=subprocess.DEVNULL,
         creationflags=CREATE_NO_WINDOW, **kw,
     )
 
@@ -117,7 +123,7 @@ def run(args, cwd=None, timeout=300, env=None):
     """Runs a command; returns stdout (stripped) or raises RuntimeError with stderr."""
     try:
         out = subprocess.run(
-            args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+            args, cwd=_cwd(cwd), env=env, stdin=subprocess.DEVNULL, capture_output=True,
             timeout=timeout, creationflags=CREATE_NO_WINDOW,
         )
     except (OSError, subprocess.TimeoutExpired) as ex:
@@ -269,7 +275,7 @@ def _kill_tree(proc):
     if proc.poll() is not None:
         return
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], cwd=_cwd(None),
                        capture_output=True, creationflags=CREATE_NO_WINDOW)
     else:
         proc.kill()
@@ -504,18 +510,22 @@ def report(title, body):
                 return
         except RuntimeError:
             pass
-        path = os.path.join(home(), "logs", "report-{:d}.md".format(os.getpid()))
+        folder = os.path.join(home(), "logs", "reports")
+        path = os.path.join(folder, "{:s}-{:s}.md".format(
+            time.strftime("%Y%m%d-%H%M%S"), re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-")[:60]))
         try:
+            os.makedirs(folder, exist_ok=True)
             with open(path, "w", encoding="utf-8") as fh:
-                fh.write(text)
+                fh.write("# " + title + "\n\n" + text)
             run(["gh", "issue", "create", "--repo", REPO, "--title", title, "--body-file", path], timeout=120)
         except (OSError, RuntimeError) as ex:
+            # The report stays in logs\reports, so it is not lost when gh is missing or logged out.
             print("hr_update: could not report to GitHub:", ex)
-        finally:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
+            return
+        try:
+            os.remove(path)
+        except OSError:
+            pass
     threading.Thread(target=work, name="hr_update_report", daemon=True).start()
 
 

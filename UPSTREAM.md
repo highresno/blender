@@ -85,6 +85,14 @@ the same commit. Format:
   window title follow the build's release, e.g. "Blender Brew 5.3"); .blend files stay
   with the official Blender. Only active when started from that shortcut (`BLENDER_HR_HOME` set),
   so plain builds behave like upstream.
+  Since 2026-12-09 (after an update crashed for Magnus) the swap helper is hardened with what
+  Imagine learned: one helper at a time (`swap.lock`), `stage.json` read only after Blender has
+  closed, no rollback without a previous build, the launcher puts `previous`/`failed`/`staged`
+  back when `app\current` is missing, and whatever fails, Blender is started again (event
+  `swap_failed`, shown in the popover and reported). A new build counts as crashed only when it
+  exits without its health marker (120 s), so a big file opening slowly is not rolled back.
+  Blender and the tools it starts run from the update home, not from `app\current`, so nothing
+  holds that folder open. Reports that cannot reach GitHub stay in `logs\reports\`.
 - Why: Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is
   pushed, and a broken build can never leave him without a working Blender. He also keeps the
   official Blender 5.3 as his main install: ours must never touch its settings, shortcuts or

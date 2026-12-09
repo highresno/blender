@@ -27,7 +27,8 @@ $Previous = Join-Path $Apps 'previous'
 $Staged = Join-Path $Apps 'staged'
 $StatePath = Join-Path $HrHome 'state.json'
 $Logs = Join-Path $HrHome 'logs'
-$HealthSeconds = 45
+$HealthSeconds = 120
+$script:Started = $false
 
 New-Item -ItemType Directory -Force -Path $Logs | Out-Null
 
@@ -110,7 +111,9 @@ function Start-Blender([string]$Channel, [string]$Commit, [string[]]$Files) {
   $psi.Arguments = '/d /s /c "' + ($quoted -join ' ') + ' > "' + $log + '" 2>&1"'
   $psi.UseShellExecute = $false
   $psi.CreateNoWindow = $true
-  $psi.WorkingDirectory = $Current
+  # Not app\current: Blender and anything it starts (git, the build) would hold that folder open,
+  # and the next update could not move it aside.
+  $psi.WorkingDirectory = $HrHome
   $psi.EnvironmentVariables['BLENDER_HR_HOME'] = $HrHome
   # The build tools setup.ps1 downloaded (CMake, Ninja, sccache), for the update button's builds.
   foreach ($bin in @(Get-ChildItem -Path (Join-Path $HrHome 'tools') -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
@@ -139,7 +142,9 @@ function Start-Blender([string]$Channel, [string]$Commit, [string[]]$Files) {
     }
   }
   $psi.EnvironmentVariables['BLENDER_USER_RESOURCES'] = $data
-  return [System.Diagnostics.Process]::Start($psi)
+  $process = [System.Diagnostics.Process]::Start($psi)
+  $script:Started = $true
+  return $process
 }
 
 function Stop-Tree($Process) {
@@ -149,21 +154,48 @@ function Stop-Tree($Process) {
   }
 }
 
+# Puts a build back in app\current when it is missing, so the shortcut always starts something:
+# the previous build first, then one set aside as crashed, then a staged one.
+function Repair-Current {
+  if (Test-Path -LiteralPath (Join-Path $Current 'blender.exe')) { return }
+  foreach ($spare in @($Previous, (Join-Path $Apps 'failed'), $Staged)) {
+    if (-not (Test-Path -LiteralPath (Join-Path $spare 'blender.exe'))) { continue }
+    try {
+      Remove-Dir $Current
+      Move-Dir $spare $Current
+      Remove-Item -LiteralPath (Join-Path $Current 'stage.json') -Force -ErrorAction SilentlyContinue
+      Write-Log "no installed build: put $spare back as the current build"
+      return
+    } catch { Write-Log "could not put $spare back: $_" }
+  }
+}
+
 function Invoke-Launch {
+  Repair-Current
   $state = Read-State
   $channel = if ($state.installed.channel) { $state.installed.channel } else { 'stable' }
   Start-Blender $channel ([string]$state.installed.commit) $Rest | Out-Null
 }
 
+# One swap at a time: two helpers racing each other can move both builds away (seen in Imagine).
+# A second helper leaves the work to the first, which installs whatever is staged once Blender
+# has closed.
 function Invoke-Swap {
-  $stagePath = Join-Path $Staged 'stage.json'
-  if (-not (Test-Path $stagePath)) { throw 'nothing is staged' }
-  $stage = Get-Content $stagePath -Raw -Encoding UTF8 | ConvertFrom-Json
-  $commit = [string]$stage.commit
-  $channel = [string]$stage.channel
-  $message = [string]$stage.message
-  Write-Log "swap to $channel $commit`: waiting for Blender to close"
+  $lock = $null
+  try {
+    $lock = [System.IO.File]::Open((Join-Path $HrHome 'swap.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+  } catch {
+    Write-Log 'another update is already being installed'
+    return
+  }
+  try { Invoke-SwapLocked } finally {
+    try { Repair-Current } catch { Write-Log "repair failed: $_" }
+    $lock.Dispose()
+  }
+}
 
+function Invoke-SwapLocked {
+  Write-Log 'swap: waiting for Blender to close'
   if ($WaitPid -gt 0) {
     $p = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
     if ($p) {
@@ -174,6 +206,18 @@ function Invoke-Swap {
     }
   }
   Start-Sleep -Milliseconds 500
+
+  # Read what is staged only now: Blender may have staged a newer build while we waited.
+  $stagePath = Join-Path $Staged 'stage.json'
+  if (-not (Test-Path $stagePath)) { throw 'nothing is staged' }
+  $stage = Get-Content $stagePath -Raw -Encoding UTF8 | ConvertFrom-Json
+  $commit = [string]$stage.commit
+  $channel = [string]$stage.channel
+  $message = [string]$stage.message
+  if (-not (Test-Path -LiteralPath (Join-Path $Staged 'blender.exe'))) {
+    throw "the staged build of $commit is missing; keeping the current one"
+  }
+  Write-Log "swap to $channel $commit"
 
   # Swap: one previous build is kept for the rollback.
   Remove-Dir $Previous
@@ -199,6 +243,11 @@ function Invoke-Swap {
     if ($child.HasExited) { break }
     Start-Sleep -Milliseconds 250
   }
+  if (-not $healthy -and -not $child.HasExited) {
+    # Still running, only slow (a big file opening): never close Blender under Magnus's hands.
+    Write-Log "$commit has not reported healthy after $HealthSeconds s but is still running; keeping it"
+    $healthy = $true
+  }
   if ($healthy) {
     Set-Field $state 'event' ([pscustomobject]@{ kind = 'updated'; commit = $commit; message = $message })
     Write-State $state
@@ -210,10 +259,16 @@ function Invoke-Swap {
   # Crashed on launch: back to the previous build.
   Write-Log "$commit crashed on launch; rolling back"
   Stop-Tree $child
+  $script:Started = $false
+  if (-not (Test-Path -LiteralPath (Join-Path $Previous 'blender.exe'))) {
+    # Nothing to go back to: keep the new build rather than leave no app.
+    throw "$commit crashed on launch, but there is no previous build to go back to"
+  }
   $failed = Join-Path $Apps 'failed'
   Remove-Dir $failed
   Move-Dir $Current $failed
-  Move-Dir $Previous $Current
+  try { Move-Dir $Previous $Current }
+  catch { Move-Dir $failed $Current; throw "could not restore the previous build: $_" }
   $flagged = @()
   if ($state.flagged) { $flagged = @($state.flagged) }
   if ($flagged -notcontains $commit) { $flagged += $commit }
@@ -230,10 +285,21 @@ function Invoke-Swap {
 try {
   if ($Mode -eq 'swap') { Invoke-Swap } else { Invoke-Launch }
 } catch {
-  Write-Log "error: $_"
-  if ($Mode -ne 'swap') {
+  $err = "$_"
+  Write-Log "error: $err"
+  if ($Mode -eq 'swap' -and -not $script:Started) {
+    # Blender was closed for the update: always bring it back, whatever failed.
+    try {
+      Repair-Current
+      $state = Read-State
+      $files = @(); if ($Open) { $files = @($Open) }
+      Set-Field $state 'event' ([pscustomobject]@{ kind = 'swap_failed'; message = $err })
+      Write-State $state
+      Start-Blender ([string]$state.installed.channel) ([string]$state.installed.commit) $files | Out-Null
+    } catch { Write-Log "could not start Blender again: $_" }
+  } elseif ($Mode -ne 'swap') {
     Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show("$_", 'Blender Brew') | Out-Null
+    [System.Windows.MessageBox]::Show($err, 'Blender Brew') | Out-Null
   }
   exit 1
 }
