@@ -44,7 +44,6 @@ VIEWER_TYPES = {
 SHADER_TYPES = {'SHADER', 'RGBA', 'VALUE', 'VECTOR', 'INT', 'BOOLEAN'}
 
 _state = {
-    "on": False,
     "label": "",
     "managed": set(),  # session_uid of trees that hold helpers.
     "pending": {},  # tree session_uid -> (wanted, first seen) for the shader delay.
@@ -53,6 +52,8 @@ _state = {
     "id_count": -1,  # Materials + node groups: a change means copies may carry helpers.
     "info": None,  # Values of the previewed Geometry Nodes node, drawn in the viewport.
 }
+# On/off per editor type: always off at start and after opening a file.
+_on = {GEOMETRY: False, SHADER: False}
 _socket_choice = {}  # (tree session_uid, node name) -> output identifier picked with Alt+Shift+V.
 _draw_handle = None
 
@@ -463,7 +464,7 @@ def _sync_all():
                 continue
             space = area.spaces.active
             tree = space.edit_tree
-            if tree is None or space.tree_type not in {GEOMETRY, SHADER}:
+            if tree is None or not _on.get(space.tree_type, False):
                 continue
             region = next((r for r in area.regions if r.type == 'WINDOW'), None)
             if region is None:
@@ -517,12 +518,13 @@ def _sync_all():
 
 
 def _tick():
-    if not _state["on"]:
+    if not any(_on.values()):
         return None
     try:
         _sync_all()
     except Exception:
-        traceback.print_exc()
+        import hr_features
+        hr_features.report_error("hr_node_preview")
     return TICK
 
 
@@ -533,9 +535,12 @@ def _redraw_views():
                 area.tag_redraw()
 
 
-def set_on(on, ctx=None):
-    _state["on"] = on
-    if on:
+def set_on(tree_type, on):
+    """Turn preview on or off for one editor type (GEOMETRY or SHADER); None means both."""
+    for t in ([tree_type] if tree_type else list(_on)):
+        _on[t] = on
+    if any(_on.values()):
+        # Trees of a type that was just turned off are cleaned by the next tick.
         _state["id_count"] = -1
         if not bpy.app.timers.is_registered(_tick):
             bpy.app.timers.register(_tick, first_interval=0.0, persistent=True)
@@ -569,7 +574,8 @@ Nothing in the node tree changes"""
         return _editor_poll(context)
 
     def execute(self, context):
-        set_on(not _state["on"])
+        tree_type = context.space_data.tree_type
+        set_on(tree_type, not _on[tree_type])
         return {'FINISHED'}
 
 
@@ -580,7 +586,8 @@ class NODE_OT_hr_preview_next_output(Operator):
 
     @classmethod
     def poll(cls, context):
-        return _state["on"] and _editor_poll(context) and context.space_data.edit_tree.nodes.active
+        return (_editor_poll(context) and _on[context.space_data.tree_type] and
+                context.space_data.edit_tree.nodes.active)
 
     def execute(self, context):
         space = context.space_data
@@ -599,7 +606,7 @@ class NODE_OT_hr_preview_next_output(Operator):
 def draw_header(self, context):
     if not _editor_poll(context):
         return
-    on = _state["on"]
+    on = _on[context.space_data.tree_type]
     self.layout.operator(NODE_OT_hr_preview_active.bl_idname, text="",
                          icon='HIDE_OFF' if on else 'HIDE_ON', depress=on)
 
@@ -648,7 +655,7 @@ def _draw_values(info, region, scale):
 
 
 def _draw_viewport_label():
-    if not _state["on"]:
+    if not any(_on.values()):
         return
     import blf
     context = bpy.context
@@ -681,13 +688,16 @@ def _on_load_post(*_args):
     _socket_choice.clear()
     _state["node_counts"].clear()
     clear_everywhere()
+    # Preview is always off in a file that was just opened.
+    if any(_on.values()):
+        set_on(None, False)
 
 
 @persistent
 def _on_undo_post(*_args):
     _state["node_counts"].clear()
-    if not _state["on"]:
-        clear_everywhere()
+    # Keep the helpers of trees that are being previewed; the tick re-syncs them.
+    clear_everywhere(keep=set(_state["managed"]) if any(_on.values()) else ())
 
 
 @persistent
@@ -732,7 +742,7 @@ def _register():
 
 def _unregister():
     global _draw_handle
-    set_on(False)
+    set_on(None, False)
     for km, kmi in addon_keymaps:
         km.keymap_items.remove(kmi)
     addon_keymaps.clear()

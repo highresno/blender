@@ -7,7 +7,8 @@
 
 ## What
 Alt+V (or the eye button at the right of the node editor header) in the Geometry Nodes and Shader
-editors turns Preview Active on or off. While on, the viewport shows the output of the active
+editors turns Preview Active on or off, separately for each editor type (on in Shader does not
+turn it on in Geometry Nodes). It is always off at start and after opening a file. While on, the viewport shows the output of the active
 node, as if the nodes after it were muted, and follows every click; nothing visible changes in the
 node tree. Alt+Shift+V shows the node's next output. The viewport shows "Preview: <node> ›
 <output>" in the bottom left. Geometry Nodes, a node that gives a value (Math, Vector Math,
@@ -21,7 +22,7 @@ afterwards. Shader (materials, top level only): a hidden Material Output ("HR Pr
 target = the current engine) becomes the active output, with a hidden Emission ("HR Preview
 Emission") for colors, values and vectors; it waits 0.2 s after the last click before the material
 recompiles. Off: helpers are deleted and the previous active output comes back. The on/off state
-lives only in memory (always off after a restart).
+lives only in memory.
 
 Safety: helpers are removed before every save (`save_pre`) and on every file load (`load_post`,
 also for autosaves and appended data); copies of materials or node groups made while on are
