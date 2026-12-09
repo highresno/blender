@@ -26,9 +26,11 @@ project, not for this repository. Here:
 - **Python first.** Put UI, menus, operators and tools in Python (`scripts/startup/hr_*`
   packages, or small marked edits in `scripts/startup/bl_ui/`). Change C/C++ only when Python
   cannot do it. Fewer C++ changes means easier upstream syncs.
-- Mark every edit to an upstream file with a `# fork:` (Python) or `/* fork: */` (C/C++) comment.
-- Every change Magnus asks for gets an entry under "Local changes" in `UPSTREAM.md` (what, why,
-  files, what to do on sync), in the same commit.
+- Mark every edit to an upstream file with a `# fork: <id>` (Python) or `/* fork: <id> */` (C/C++)
+  comment naming the feature.
+- Every change belongs to one feature with its own doc and switch: follow `AGENTS.md` › Features
+  (feature doc in `docs/features/`, row in `UPSTREAM.md` › Local changes, `Feature: <id>` commit
+  trailer), in the same commit.
 - Do not open issues or pull requests on `blender/blender` or projects.blender.org.
 - Binary files: the repository tracks `*.png`, `*.blend` and more with Git LFS (Blender's own
   `.gitattributes`). Upstream's LFS files come from projects.blender.org (see `.lfsconfig` and the

@@ -1,0 +1,74 @@
+# Updates (`hr_update`)
+
+- Since: 2026-12-04
+- Switch: always on. Without it Magnus could not get the fix for a broken feature, so it has no
+  switch (docs/decisions/0002-updates-always-on.md). It is only active when Blender was started
+  from the "Blender Brew" shortcut (`BLENDER_HR_HOME` set), so plain builds behave like upstream.
+- Package: `scripts/startup/hr_update/`
+- Depends on: nothing. How it works for Magnus is also described in `FORK.md` › Updates.
+
+## What
+A round button at the right end of the top bar opens the Updates popover: Stable (`main`) /
+Experimental (`experimental`), what is new, "Update and restart", "Update automatically", and a
+collapsed "Update history". Updating fetches the branch, builds only what changed on Magnus's PC
+(`make.bat ninja sccache`, incremental), starts the new build once in the background as a quick
+test, then restarts into it. A crash on launch rolls back to the previous build and flags the
+commit; failed builds and crashes become GitHub issues. Both channels have their own settings
+folder (`data\stable`, `data\experimental`): Stable is copied once from the official Blender's
+settings, Experimental from Stable. The app is called "Blender Brew <version>" (shortcut and
+window title follow the build's release, e.g. "Blender Brew 5.3"); .blend files stay with the
+official Blender.
+
+Since 2026-12-09 (after an update crashed for Magnus) the swap helper is hardened with what
+Imagine learned: one helper at a time (`swap.lock`), `stage.json` read only after Blender has
+closed, no rollback without a previous build, the launcher puts `previous`/`failed`/`staged` back
+when `app\current` is missing, and whatever fails, Blender is started again (event `swap_failed`,
+shown in the popover and reported). A new build counts as crashed only when it exits without its
+health marker (120 s), so a big file opening slowly is not rolled back. Blender and the tools it
+starts run from the update home, not from `app\current`, so nothing holds that folder open.
+Reports that cannot reach GitHub stay in `logs\reports\`. "Update and restart" starts the swap
+helper before saving and quitting, so the new build is installed even if Blender crashes while it
+closes; saving and quitting run with a full window context.
+
+## Why
+Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is pushed,
+and a broken build can never leave him without a working Blender. He also keeps the official
+Blender 5.3 as his main install: ours must never touch its settings, shortcuts or file
+associations.
+
+## Files
+- Python: `scripts/startup/hr_update/` (`__init__.py` UI and timer, `engine.py` git/build/state,
+  `icons/` with its own `.gitattributes`).
+- PowerShell: `scripts/fork/hr.ps1` (launcher and swap helper), `scripts/fork/setup.ps1`
+  (one-time setup).
+- Upstream edits: `source/blender/windowmanager/intern/wm_window.cc` (fork lines in
+  `wm_window_title_text`: the window title uses `BLENDER_HR_APP_NAME` from the launcher instead of
+  "Blender <version>" when it is set).
+- Settings and data: on Magnus's PC under `%LOCALAPPDATA%\BlenderBrew` (`state.json`, `health\`,
+  `logs\`, `data\stable\`, `data\experimental\`); see FORK.md › Layout.
+
+## Commits
+`git log --grep "Feature: hr_update"`; before trailers: `dbc83729` (first version) and the later
+commits about the update button, setup, launcher and app name (`git log -- scripts/fork
+scripts/startup/hr_update`).
+
+## Debug
+- Logs on the PC: `%LOCALAPPDATA%\BlenderBrew\logs` (`hr.log`, `build-*.log`, `launch-*.log`,
+  `reports\`), and `%TEMP%\blender.crash.txt`. The AI cannot reach the PC: give Magnus a
+  PowerShell one-liner that copies the logs to the clipboard.
+- Failed builds and crashes arrive as GitHub issues in `highresno/blender` (needs `gh` logged in
+  on the PC; if no issue arrives, ask for the logs).
+- The popover does not refresh live while open; progress shows in the top bar next to the button.
+
+## On sync
+Nothing to merge. Check that `TOPBAR_HT_upper_bar` still exists (the button is appended to it),
+that `make.bat` still accepts `ninja sccache <vs> builddir <dir>` and `update`, that the build
+still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
+folder. If upstream ships its own updater, keep it switched off. If upstream reworks
+`wm_window_title_text`, put the app-name swap back where "Blender" and the version are added.
+
+## Remove
+Not meant to be removed. If ever: delete `scripts/startup/hr_update/`, `scripts/fork/hr.ps1`,
+`scripts/fork/setup.ps1`, the fork lines in `wm_window.cc`, the row in `hr_features/registry.py`,
+`GLOSSARY.md` and `UPSTREAM.md`, FORK.md › Updates, and this file; then Magnus starts the build
+directly instead of through the shortcut.
