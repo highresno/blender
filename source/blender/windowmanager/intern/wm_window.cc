@@ -559,15 +559,15 @@ void wm_window_close(bContext *C, wmWindowManager *wm, wmWindow *win)
   WM_main_add_notifier(NC_WINDOW | NA_REMOVED, nullptr);
 }
 
-/** If a project is active, append its name to `win_title`. */
-/* fork: the app name in the title ("Blender Brew 5.3"), set by the launcher (scripts/fork/hr.ps1).
- * Unset: upstream's title. */
+/* fork: hr_update. The app name in the title ("Blender Brew 5.3"), set by the launcher
+ * (scripts/fork/hr.ps1). Unset: upstream's title. */
 static const char *wm_window_title_app_name()
 {
   const char *name = BLI_getenv("BLENDER_HR_APP_NAME");
   return (name && name[0]) ? name : nullptr;
 }
 
+/** If a project is active, append its name to `win_title`. */
 static void wm_window_title_project_append(fmt::memory_buffer &win_title)
 {
   if (const bke::BlenderProject *project = BKE_blender_project_get(G_MAIN)) {
@@ -605,7 +605,7 @@ static void wm_window_title_text(wmWindowManager *wm,
       }
     }
     else {
-      const char *app_name = wm_window_title_app_name(); /* fork: own app name. */
+      const char *app_name = wm_window_title_app_name(); /* fork: hr_update */
       win_title.append(StringRef(app_name ? app_name : "Blender"));
     }
     return;
@@ -700,7 +700,7 @@ static void wm_window_title_text(wmWindowManager *wm,
   /* If a project is active, display its name. */
   wm_window_title_project_append(win_title);
 
-  if (const char *app_name = wm_window_title_app_name()) { /* fork: own app name. */
+  if (const char *app_name = wm_window_title_app_name()) { /* fork: hr_update */
     win_title.append(StringRef(" — "));
     win_title.append(StringRef(app_name));
     return;

@@ -41,7 +41,7 @@ associations.
   `icons/` with its own `.gitattributes`).
 - PowerShell: `scripts/fork/hr.ps1` (launcher and swap helper), `scripts/fork/setup.ps1`
   (one-time setup).
-- Upstream edits: `source/blender/windowmanager/intern/wm_window.cc` (fork lines in
+- Upstream edits: `source/blender/windowmanager/intern/wm_window.cc` (`fork: hr_update` lines in
   `wm_window_title_text`: the window title uses `BLENDER_HR_APP_NAME` from the launcher instead of
   "Blender <version>" when it is set).
 - Settings and data: on Magnus's PC under `%LOCALAPPDATA%\BlenderBrew` (`state.json`, `health\`,
