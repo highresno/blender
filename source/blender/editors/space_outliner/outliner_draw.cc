@@ -74,6 +74,7 @@
 #include "GPU_immediate.hh"
 #include "GPU_state.hh"
 
+#include "HR_scene_tag.hh" /* fork: hr_naming */
 #include "UI_interface.hh"
 #include "UI_interface_icons.hh"
 #include "UI_resources.hh"
@@ -3337,22 +3338,20 @@ static void outliner_draw_tree_element(ui::Block *block,
     }
     GPU_blend(GPU_BLEND_NONE);
 
-    /* fork: scene tag of hr_naming. An ID named "Chair_01@Kitchen" draws as "Chair_01" in the
-     * scene Kitchen and as "Chair_01" plus a grey "@Kitchen" elsewhere. */
+    /* fork: hr_naming. A data-block named "Camera@Scene_02" draws as "Camera" plus a small grey
+     * "Scene_02" (see HR_scene_tag.hh). */
     const char *hr_name = te->name;
     const char *hr_tag = nullptr;
     char hr_base[MAX_ID_NAME];
-    if (tselem->id && ELEM(tselem->type, TSE_SOME_ID, TSE_LAYER_COLLECTION)) {
-      const char *at = strrchr(te->name, '@');
-      if (at && at != te->name && at[1] != '\0' && size_t(at - te->name) < sizeof(hr_base)) {
-        BLI_strncpy(hr_base, te->name, size_t(at - te->name) + 1);
+    if (tselem->id) {
+      const int at = hr_naming::scene_tag_offset(te->name);
+      if (at > 0 && size_t(at) < sizeof(hr_base)) {
+        BLI_strncpy(hr_base, te->name, size_t(at) + 1);
         hr_name = hr_base;
-        if (!(tvc.scene && STREQ(at + 1, tvc.scene->id.name + 2))) {
-          hr_tag = at;
-        }
+        hr_tag = te->name + at + 1;
       }
     }
-    /* fork: end. */
+    const int hr_name_width = ui::fontstyle_string_width(fstyle, hr_name);
 
     /* Name. */
     if ((tselem->flag & TSE_TEXTBUT) == 0) {
@@ -3361,22 +3360,21 @@ static void outliner_draw_tree_element(ui::Block *block,
         text_color[3] = 255;
       }
       text_color[3] *= alpha_fac;
-      /* fork: draw the name without its tag, then the tag in grey (hr_naming). */
       ui::fontstyle_draw_simple(fstyle, startx + offsx, *starty + 5 * ufac, hr_name, text_color);
       if (hr_tag) {
-        const uchar tag_color[4] = {
-            text_color[0], text_color[1], text_color[2], uchar(text_color[3] / 2)};
-        ui::fontstyle_draw_simple(fstyle,
-                                  startx + offsx + ui::fontstyle_string_width(fstyle, hr_name),
-                                  *starty + 5 * ufac,
-                                  hr_tag,
-                                  tag_color);
+        rcti tag_rect;
+        tag_rect.xmin = startx + offsx;
+        tag_rect.xmax = region->v2d.cur.xmax;
+        tag_rect.ymin = *starty;
+        tag_rect.ymax = *starty + UI_UNIT_Y;
+        hr_naming::draw_scene_tag(
+            fstyle, &tag_rect, startx + offsx + hr_name_width, hr_tag, strlen(hr_tag), text_color);
       }
     }
 
-    /* fork: width of the name as drawn (hr_naming). */
-    offsx += int(UI_UNIT_X + ui::fontstyle_string_width(fstyle, hr_name) +
-                 (hr_tag ? ui::fontstyle_string_width(fstyle, hr_tag) : 0));
+    offsx += int(UI_UNIT_X + hr_name_width +
+                 (hr_tag ? hr_naming::scene_tag_width(fstyle, hr_tag, strlen(hr_tag)) : 0));
+    /* fork: end hr_naming. */
 
     /* Closed item, we draw the icons, not when it's a scene, or master-server list though. */
     if (!TSELEM_OPEN(tselem, space_outliner)) {

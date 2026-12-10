@@ -76,6 +76,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "HR_scene_tag.hh" /* fork: hr_naming */
 #include "UI_interface.hh"
 #include "UI_resources.hh"
 
@@ -1249,6 +1250,10 @@ static void draw_selected_name(const Main &bmain,
 
   struct {
     char frame[16];
+    /* fork: hr_naming. Names without their scene tag (the line is about the current scene). */
+    char collection[MAX_ID_NAME];
+    char object[MAX_ID_NAME];
+    char data[MAX_ID_NAME];
   } info_buffers;
 
   /* Info can contain:
@@ -1269,7 +1274,10 @@ static void draw_selected_name(const Main &bmain,
     BKE_view_layer_synced_ensure(bmain, scene, view_layer);
     LayerCollection *layer_collection = BKE_view_layer_active_collection_get(view_layer);
     info_array[i++] = msg_space;
-    info_array[i++] = BKE_collection_ui_name_get(layer_collection->collection);
+    info_array[i++] = hr_naming::strip_scene_tag( /* fork: hr_naming */
+        BKE_collection_ui_name_get(layer_collection->collection),
+        info_buffers.collection,
+        sizeof(info_buffers.collection));
     if (ob != nullptr) {
       info_array[i++] = " |";
     }
@@ -1281,13 +1289,19 @@ static void draw_selected_name(const Main &bmain,
   /* check if there is an object */
   if (ob) {
     info_array[i++] = msg_space;
-    info_array[i++] = ob->id.name + 2;
+    info_array[i++] = hr_naming::strip_scene_tag( /* fork: hr_naming */
+        ob->id.name + 2,
+        info_buffers.object,
+        sizeof(info_buffers.object));
 
     /* Show object data name when not in object mode. */
     if (ob->mode != OB_MODE_OBJECT) {
       if (const ID *data_id = static_cast<const ID *>(ob->data)) {
         info_array[i++] = " | ";
-        info_array[i++] = data_id->name + 2;
+        info_array[i++] = hr_naming::strip_scene_tag( /* fork: hr_naming */
+            data_id->name + 2,
+            info_buffers.data,
+            sizeof(info_buffers.data));
       }
     }
 

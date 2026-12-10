@@ -2,8 +2,9 @@
 # fork: Magnus's duplicate names. Copies are numbered Stol_01, Stol_02 (the original too) instead of
 # Stol, Stol.001; the width grows for the whole group (01, 001, 0001) or is fixed. Object data
 # follows its object's name. Scene tags: what is in one scene is named "Stol_01@Bad", so full
-# scene copies need no numbers; the Outliner (outliner_draw.cc, fork) hides or greys the tag.
-# Settings: Preferences › Editing › Duplicate Names.
+# scene copies need no numbers; this build draws it as "Stol_01" plus a small grey "Bad"
+# (C++, HR_scene_tag.hh). Scene names are a switch per file (Properties › Scene).
+# Settings: Preferences › Editing › Duplicate Names. Doc: docs/features/hr_naming.md.
 # See UPSTREAM.md › Local changes › Duplicate names.
 
 import json
@@ -39,7 +40,7 @@ DEFAULTS = {
     "delimiter": "_",
     "digits": "AUTO",
     "data_follows_object": True,
-    "scene_tags": True,
+    "older_files": "ASK",
     "objects": True,
     "collections": True,
     "data": True,
@@ -82,15 +83,18 @@ def save_settings():
         pass
 
 
+ENUMS = {"digits": ["AUTO", "2", "3", "4"], "older_files": ["ASK", "ALWAYS", "NEVER"]}
+
+
 def _setting(key, kind):
     def get(self):
         if kind == "enum":
-            return ["AUTO", "2", "3", "4"].index(SETTINGS[key])
+            return ENUMS[key].index(SETTINGS[key])
         return SETTINGS[key]
 
     def set_(self, value):
         if kind == "enum":
-            value = ["AUTO", "2", "3", "4"][value]
+            value = ENUMS[key][value]
         elif kind == "delim":
             value = "".join(c for c in value if not c.isdigit() and c not in ".@")[:3]
         SETTINGS[key] = value
@@ -126,11 +130,15 @@ class HR_NamingProps(PropertyGroup):
     data_follows_object: _bool("data_follows_object", "Data Follows Object",
                                "Object data (mesh, camera, light ...) used by one object gets "
                                "the object's name")
-    scene_tags: _bool("scene_tags", "Scene Tags",
-                      "Objects, collections, object data, materials and worlds that are in one "
-                      "scene get its name as a tag (Chair_01@Kitchen). The Outliner hides the tag "
-                      "in that scene and shows it grey elsewhere, so full scene copies need no "
-                      "numbers")
+    older_files: EnumProperty(
+        name="Older Files",
+        description="What to do when a file without scene names is opened",
+        items=(
+            ("ASK", "Ask", "Ask when the file opens"),
+            ("ALWAYS", "Always", "Give the file scene names without asking"),
+            ("NEVER", "Never", "Keep the file's names without asking"),
+        ),
+        get=_setting("older_files", "enum")[0], set=_setting("older_files", "enum")[1])
     objects: _bool("objects", "Objects", "Number duplicated objects")
     collections: _bool("collections", "Collections", "Number duplicated collections")
     data: _bool("data", "Object Data", "Number duplicated meshes, cameras, lights and other data")
@@ -156,6 +164,8 @@ class _S:
     retry = []       # (attr, uid) whose new name was taken; numbered on the next tick
     retried = set()
     tag_all = False  # tag everything on the next tick (new file, or the Tag All command)
+    ask = False      # show the "Use scene names?" popup on the next tick
+    export = None    # {"op": idname, "names": {(attr, uid): name}} while an exporter is open
     ready = False    # a snapshot exists (bpy.data is not readable while startup scripts load)
 
 
@@ -187,8 +197,89 @@ def eligible(id_):
             and not id_.is_embedded_data)
 
 
+# ---------------------------------------------------------------------------
+# Scene names per file: a custom property on every scene, saved in the .blend file.
+# 1 = on, 0 = off (the user chose Keep Names), missing = not decided yet.
+
+FILE_PROP = "hr_scene_names"
+
+
+def file_state():
+    """True, False, or None when the file has not decided yet."""
+    values = {sc.get(FILE_PROP) for sc in bpy.data.scenes} - {None}
+    if 1 in values:
+        return True
+    if 0 in values:
+        return False
+    return None
+
+
+def set_file_state(on):
+    for sc in bpy.data.scenes:
+        if sc.library is None:
+            sc[FILE_PROP] = 1 if on else 0
+
+
 def tagging():
-    return SETTINGS["scene_tags"]
+    return SETTINGS["enabled"] and file_state() is True
+
+
+def file_has_tags():
+    """The file already uses scene names (saved by this build before the switch existed)."""
+    tags = {rules.scene_tag(sc.name) for sc in bpy.data.scenes}
+    for attr in ("objects", "collections", "materials"):
+        for id_ in getattr(bpy.data, attr):
+            if rules.split_tag(id_.name)[1] in tags:
+                return True
+    return False
+
+
+def strip_tags():
+    """Remove the scene tag from every name in the file. Returns how many."""
+    count = 0
+    S.busy = True
+    try:
+        parser = rules.Parser(SETTINGS["delimiter"])
+        for attr in TAG_ATTRS:
+            clashed = []
+            for id_ in getattr(bpy.data, attr, ()):
+                if not eligible(id_):
+                    continue
+                core, tag = rules.split_tag(id_.name)
+                if tag:
+                    id_.name = core
+                    count += 1
+                    if id_.name != core:  # Blender made it "core.001"
+                        clashed.append(id_)
+            if clashed and SETTINGS["enabled"]:
+                # Two "Camera" from different scenes become Camera_01, Camera_02.
+                _groups_for(attr, clashed, parser, SETTINGS["digits"])
+    finally:
+        S.busy = False
+        snapshot()
+    return count
+
+
+def file_opened():
+    """Decide scene names for the file just opened (or the startup file)."""
+    S.ask = False
+    if not SETTINGS["enabled"]:
+        return
+    if not bpy.data.filepath:
+        set_file_state(True)  # new files always have scene names
+        S.tag_all = True
+        return
+    if file_state() is not None:
+        return
+    if file_has_tags():
+        set_file_state(True)
+    elif SETTINGS["older_files"] == "ALWAYS":
+        set_file_state(True)
+        S.tag_all = True
+    elif SETTINGS["older_files"] == "NEVER":
+        set_file_state(False)
+    else:
+        S.ask = True
 
 
 def scene_signature():
@@ -512,9 +603,9 @@ def _on_redo(*_args):
 def _on_load(*_args):
     S.batches.clear()
     S.retried.clear()
+    S.export = None
     snapshot()
-    # A new file (File > New, or the startup file) gets its tags at once.
-    S.tag_all = not bpy.data.filepath
+    file_opened()
 
 
 @persistent
@@ -531,7 +622,7 @@ def _on_depsgraph(scene, depsgraph):
         if attr and S.names.get((attr, id_.session_uid)) != id_.name:
             S.renamed.append((attr, id_.session_uid))
     # With scene tags, any rename counts (a name typed without its tag gets it back).
-    if not SETTINGS["scene_tags"]:
+    if S.export or not tagging():
         return
     for u in depsgraph.updates:
         id_ = u.id.original if u.id else None
@@ -553,20 +644,98 @@ def _modal_running():
     return False
 
 
+# ---------------------------------------------------------------------------
+# Export: while an exporter's file browser is open, the active scene's data-blocks lose their
+# "@Scene" tag, so FBX, glTF, OBJ, USD ... get clean names; the tags come back when it closes.
+
+def _exporter_open():
+    wm = bpy.context.window_manager
+    for win in (wm.windows if wm else ()):
+        for op in win.modal_operators:
+            idname = op.bl_idname
+            if idname.startswith("EXPORT_") or (idname.startswith("WM_OT_")
+                                                and idname.endswith("_export")):
+                return idname
+    return None
+
+
+def _export_watch():
+    """Returns True while an exporter is open (no other renaming meanwhile)."""
+    op = _exporter_open()
+    if S.export is None:
+        if op is None or not tagging():
+            return False
+        scene = bpy.context.scene
+        owners = compute_owners()
+        names = {}
+        S.busy = True
+        try:
+            for attr in TAG_ATTRS:
+                for id_ in getattr(bpy.data, attr, ()):
+                    if not eligible(id_) or owners.get(id_.session_uid) != scene.session_uid:
+                        continue
+                    core, tag = rules.split_tag(id_.name)
+                    if tag:
+                        names[(attr, id_.session_uid)] = id_.name
+                        id_.name = core
+        finally:
+            S.busy = False
+        S.export = {"op": op, "names": names}
+        return True
+    if op is not None:
+        return True
+    restore_export_names()
+    return False
+
+
+def restore_export_names():
+    if S.export is None:
+        return
+    names, S.export = S.export["names"], None
+    S.busy = True
+    try:
+        by_attr = {}
+        for (attr, uid), name in names.items():
+            by_attr.setdefault(attr, {})[uid] = name
+        for attr, wanted in by_attr.items():
+            ids = [i for i in getattr(bpy.data, attr, ()) if i.session_uid in wanted]
+            for id_ in ids:  # out of the way first, so nothing clashes
+                id_.name = "~hr_tmp_{}".format(id_.session_uid)
+            for id_ in ids:
+                id_.name = wanted[id_.session_uid]
+    finally:
+        S.busy = False
+        snapshot()
+
+
+def _ask():
+    S.ask = False
+    ov = _window_override()
+    if ov is None:
+        return
+    with bpy.context.temp_override(**ov):
+        bpy.ops.hr_naming.ask_scene_names('INVOKE_DEFAULT')
+
+
 def tick():
     if not SETTINGS["enabled"] or S.chain:
         return 0.5
     try:
         if not S.ready:
             snapshot()
-            S.tag_all = not bpy.data.filepath
+            file_opened()
+            return 0.25
+        if _export_watch():
+            return 0.1
+        if S.ask:
+            _ask()
             return 0.25
         if _modal_running():
             return 0.2
         tag_all, S.tag_all = S.tag_all and tagging(), False
         renamed = process(tag_all=tag_all)
-    except Exception as ex:  # never let the timer die
-        print("hr_naming:", ex)
+    except Exception:  # never let the timer die
+        hr_features.report_error("hr_naming")
         return 1.0
     if renamed:
         S.batches.append(renamed)
@@ -628,31 +797,74 @@ class HR_NAMING_OT_tag_all(Operator):
         return {'FINISHED'}
 
 
-class HR_NAMING_OT_strip_tags(Operator):
-    """Turn Scene Tags off and remove the "@Scene" tag from every name in this file"""
-    bl_idname = "hr_naming.strip_tags"
-    bl_label = "Remove Scene Tags from File"
-    bl_options = {'REGISTER', 'UNDO'}
+def _set_scene_names(on):
+    set_file_state(on)
+    if on:
+        S.tag_all = True
+        return 0
+    return strip_tags()
+
+
+class HR_NAMING_OT_ask_scene_names(Operator):
+    """This file does not use scene names yet"""
+    bl_idname = "hr_naming.ask_scene_names"
+    bl_label = "Scene Names"
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(
+            self, width=360, title="Use Scene Names in This File?", confirm_text="Use Scene Names")
+
+    def draw(self, context):
+        col = self.layout.column(align=True)
+        col.label(text="Data in one scene is named Camera@Scene, shown as")
+        col.label(text="Camera with the scene name small and grey beside it.")
+        col.label(text="Other Blender versions show Camera@Scene.")
+        self.layout.operator(HR_NAMING_OT_keep_names.bl_idname)
 
     def execute(self, context):
-        SETTINGS["scene_tags"] = False
-        save_settings()
-        count = 0
-        S.busy = True
-        try:
-            for attr in TAG_ATTRS:
-                for id_ in getattr(bpy.data, attr, ()):
-                    if not eligible(id_):
-                        continue
-                    core, tag = rules.split_tag(id_.name)
-                    if tag:
-                        id_.name = core  # a clash gets Blender's .001
-                        count += 1
-        finally:
-            S.busy = False
-            snapshot()
-        self.report({'INFO'}, "Removed {} tag{}".format(count, "" if count == 1 else "s"))
+        _set_scene_names(True)
         return {'FINISHED'}
+
+
+class HR_NAMING_OT_keep_names(Operator):
+    """Keep this file's names as they are (switch on later in Properties > Scene)"""
+    bl_idname = "hr_naming.keep_names"
+    bl_label = "Keep Names"
+    bl_options = {'INTERNAL'}
+
+    def execute(self, context):
+        set_file_state(False)
+        return {'FINISHED'}
+
+
+def _get_scene_names(self):
+    return file_state() is True
+
+
+def _set_scene_names_prop(self, value):
+    _set_scene_names(bool(value))
+
+
+class SCENE_PT_hr_scene_names(Panel):
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = "scene"
+    bl_label = "Scene Names"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return SETTINGS["enabled"]
+
+    def draw_header(self, context):
+        self.layout.prop(context.scene, "hr_scene_names", text="")
+
+    def draw(self, context):
+        col = self.layout.column(align=True)
+        col.active = context.scene.hr_scene_names
+        col.label(text="Data in one scene is named Name@Scene.")
+        col.label(text="Turning this off removes the scene names.")
 
 
 class USERPREF_PT_hr_naming(Panel):
@@ -682,11 +894,7 @@ class USERPREF_PT_hr_naming(Panel):
         col.separator()
         col.prop(p, "data_follows_object")
         col.separator()
-        col.prop(p, "scene_tags")
-        row = col.row()
-        row.active = p.scene_tags
-        row.operator(HR_NAMING_OT_tag_all.bl_idname)
-        col.operator(HR_NAMING_OT_strip_tags.bl_idname)
+        col.prop(p, "older_files")
         col.separator()
         sub = col.column(heading="Number")
         sub.prop(p, "objects")
@@ -704,7 +912,8 @@ def draw_menu(self, context):
 MENUS = ("OUTLINER_MT_object", "OUTLINER_MT_collection", "OUTLINER_MT_context_menu",
          "OUTLINER_MT_id_data")
 
-classes = (HR_NamingProps, HR_NAMING_OT_renumber, HR_NAMING_OT_tag_all, HR_NAMING_OT_strip_tags,
+classes = (HR_NamingProps, HR_NAMING_OT_renumber, HR_NAMING_OT_tag_all,
+           HR_NAMING_OT_ask_scene_names, HR_NAMING_OT_keep_names, SCENE_PT_hr_scene_names,
            USERPREF_PT_hr_naming)
 
 HANDLERS = (
@@ -722,6 +931,12 @@ def _register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.WindowManager.hr_naming = bpy.props.PointerProperty(type=HR_NamingProps)
+    bpy.types.Scene.hr_scene_names = BoolProperty(
+        name="Scene Names",
+        description="Data in one scene is named Name@Scene, shown as the name with the scene "
+                    "name small and grey beside it. Saved in this file; turning it off removes "
+                    "the scene names",
+        get=_get_scene_names, set=_set_scene_names_prop)
     for name in MENUS:
         menu = getattr(bpy.types, name, None)
         if menu:
@@ -745,6 +960,8 @@ def _unregister():
         menu = getattr(bpy.types, name, None)
         if menu:
             menu.remove(draw_menu)
+    restore_export_names()
+    del bpy.types.Scene.hr_scene_names
     del bpy.types.WindowManager.hr_naming
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
