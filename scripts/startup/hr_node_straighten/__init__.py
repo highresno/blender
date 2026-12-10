@@ -9,9 +9,8 @@ import time
 import bpy
 from bpy.types import Operator
 
-from . import layout
+from . import layout, settings
 
-GLIDE = 0.18  # Seconds for the glide.
 TOLERANCE = 3.0  # Pixels a link end may sit outside its node box (socket circles, rounding).
 
 
@@ -81,8 +80,8 @@ def compute_targets(context):
     if not links:
         return {}, "No links between the selected nodes"
 
-    spots = layout.solve(boxes, links, gap_y=layout.GAP_Y * scale,
-                         gap_x=layout.GAP_X * scale, gap_column=layout.GAP_COLUMN * scale)
+    spots = layout.solve(boxes, links, gap_y=settings.get("y_spacing") * scale,
+                         gap_x=layout.GAP_X * scale, gap_column=settings.get("x_spacing") * scale)
     targets = {n: (x / scale, top / scale) for n, (x, top) in spots.items()}
     if not targets:
         return {}, "Already in place"
@@ -120,7 +119,11 @@ class NODE_OT_hr_straighten_links(Operator):
             return {'CANCELLED'}
         self._moves = [(node, tuple(node.location_absolute), location)
                        for node, location in targets.items()]
-        self._duration = GLIDE
+        self._duration = settings.get("glide")
+        if self._duration <= 0.0:
+            for node, location in targets.items():
+                node.location_absolute = location
+            return {'FINISHED'}
         self._start = time.monotonic()
         wm = context.window_manager
         self._timer = wm.event_timer_add(1.0 / 60.0, window=context.window)
@@ -160,6 +163,7 @@ addon_keymaps = []
 
 
 def _register():
+    settings.register()
     bpy.utils.register_class(NODE_OT_hr_straighten_links)
     bpy.types.NODE_MT_node.append(draw_menu)
     bpy.types.NODE_MT_context_menu.append(draw_menu)
@@ -177,6 +181,7 @@ def _unregister():
     bpy.types.NODE_MT_context_menu.remove(draw_menu)
     bpy.types.NODE_MT_node.remove(draw_menu)
     bpy.utils.unregister_class(NODE_OT_hr_straighten_links)
+    settings.unregister()
 
 
 # fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).

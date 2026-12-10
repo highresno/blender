@@ -12,14 +12,18 @@ nodes; nothing else ever moves. With one node selected, the nodes feeding it dir
 - The most downstream selected nodes (no link to another selected node) stay still.
 - For each node, the node feeding its topmost linked input sits level with it, so that link is
   straight. For a multi-input socket (Join Geometry) the topmost link counts.
-- The nodes feeding its other inputs stack directly below that one (20 px), in socket order
+- The nodes feeding its other inputs stack directly below that one (Y Spacing, 20 px), in socket order
   top to bottom (multi-input links in their drawn order), so links do not cross.
-- Every node feeding a node gets its right edge a fixed 40 px left of it.
+- Every node feeding a node gets its right edge a fixed X Spacing (40 px) left of it.
 - This repeats through the whole selected tree. A node feeding two nodes belongs to the one
   nearest the output; its other link stays curved.
 - Nothing overlaps: a node whose spot is taken (by a placed node or an unselected node) moves down
   past it. Links pointing backwards (right to left) and links to unselected nodes are ignored.
-Nodes glide there in 0.18 s. One undo step. Never touches frames.
+Nodes glide there (Glide Time, 0.18 s; 0 = instant). One undo step. Never touches frames.
+
+Settings: node editor sidebar (N) › Tool › Straighten Links: X Spacing, Y Spacing, Glide Time, a
+Straighten Links button, Reset to Default, Make Default, and a factory reset icon. Magnus asked for
+them there (2026-12-10), as controls used while working (ADR 0003). Changes are remembered.
 
 ## Why
 Magnus wants a smooth one-key clean-up that makes noodles straight. Python cannot see where
@@ -28,12 +32,13 @@ read-only C++ addition exposes the drawn link end points.
 
 ## Files
 - Python: `scripts/startup/hr_node_straighten/` (`__init__.py` operator, glide, menus, keymap;
-  `layout.py` the layout without bpy).
+  `layout.py` the layout without bpy; `settings.py` sidebar panel, settings and defaults).
 - Upstream edits: `source/blender/makesrna/intern/rna_nodetree.cc`, two `fork: hr_node_straighten`
   blocks adding
   read-only `NodeLink.hr_from_location` and `NodeLink.hr_to_location` (getters next to
   `rna_NodeLink_swap_multi_input_sort_id`, properties before `multi_input_sort_id`).
-- Settings and data: none, nothing saved in .blend files or preferences.
+- Settings and data: `<config>/hr_node_straighten.json` (`current` and `default`; each channel
+  has its own). Nothing saved in .blend files or preferences.
 - Touched by: `hr_node_preview` (`_is_layout_node()` skips its hidden helper nodes).
 
 ## Commits
@@ -58,4 +63,4 @@ Check that `NODE_MT_node` and `NODE_MT_context_menu` still exist.
 ## Remove
 Delete `scripts/startup/hr_node_straighten/`, delete the two fork blocks in `rna_nodetree.cc` (or
 `git revert` the commit above), remove the row in `hr_features/registry.py`, `GLOSSARY.md` and
-`UPSTREAM.md`, and delete this file. The `hr_preview` check in `_is_layout_node()` goes with it.
+`UPSTREAM.md`, delete `<config>/hr_node_straighten.json`, and delete this file. The `hr_preview` check in `_is_layout_node()` goes with it.
