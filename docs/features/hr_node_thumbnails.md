@@ -27,7 +27,8 @@ one-line geometry summary, Flat/3D using Blender's own setting. 2026-12-10: the 
 moved into the Overlays popover, and overlays off hides the previews.
 
 ## Files
-- Python: `scripts/startup/hr_node_thumbnails/__init__.py` (operator, Overlays checkbox, timer,
+- Python: `scripts/startup/hr_node_thumbnails/__init__.py` (operator, Overlays checkbox through `WindowManager.hr_node_previews`, a boolean with get/set on
+  the editor's state, never stored, timer,
   node editor draw handler, handlers, keymap).
 - Upstream edits: none.
 - Settings and data:

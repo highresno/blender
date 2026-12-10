@@ -12,6 +12,7 @@ import time
 
 import bpy
 from bpy.app.handlers import persistent
+from bpy.props import BoolProperty
 from bpy.types import Operator
 
 FEATURE = "hr_node_thumbnails"
@@ -327,9 +328,21 @@ def draw_overlay(_panel, context, col):
     bl_ui/space_node.py). In Shader it sits just above Blender's own Previews and Flat | 3D."""
     if not _editor_poll(context):
         return
-    on = _on[context.space_data.tree_type]
-    col.operator(NODE_OT_hr_node_previews.bl_idname, text="Node Previews",
-                 icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT', emboss=False)
+    # Drawn exactly like Blender's own rows in this popover (col.prop of a boolean).
+    col.prop(context.window_manager, "hr_node_previews", text="Node Previews")
+
+
+def _prop_get(_self):
+    space = bpy.context.space_data
+    tree_type = getattr(space, "tree_type", None)
+    return bool(_on.get(tree_type, False))
+
+
+def _prop_set(_self, value):
+    space = bpy.context.space_data
+    tree_type = getattr(space, "tree_type", None)
+    if tree_type in _on and _on[tree_type] != bool(value):
+        set_on(tree_type, bool(value))
 
 
 def _overlay_funcs():
@@ -379,6 +392,12 @@ def _register():
     global _draw_handle
     for cls in classes:
         bpy.utils.register_class(cls)
+    # Checkbox state for the Overlays popover: reads and sets the state of the editor it is in.
+    bpy.types.WindowManager.hr_node_previews = BoolProperty(
+        name="Node Previews",
+        description="Show each node's result above it: a picture in Shader, the value in "
+        "Geometry Nodes (Alt+H)",
+        get=_prop_get, set=_prop_set, options={'SKIP_SAVE'})
     _overlay_funcs().append(draw_overlay)
     for name, fn in _handlers:
         getattr(bpy.app.handlers, name).append(fn)
@@ -408,6 +427,7 @@ def _unregister():
             handlers.remove(fn)
     if draw_overlay in _overlay_funcs():
         _overlay_funcs().remove(draw_overlay)
+    del bpy.types.WindowManager.hr_node_previews
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
 
