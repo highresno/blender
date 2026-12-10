@@ -44,18 +44,20 @@ without numbers everywhere. Plan: https://claude.ai/artifact/M3PqBcTk6mYVVosE71D
 ## Files
 - Python: `scripts/startup/hr_naming/` (`__init__.py` handlers, timer, operators, popup,
   Properties and Preferences panels, export watch; `rules.py` naming rules without bpy).
-- New C++ header: `source/blender/editors/include/HR_scene_tag.hh` (find, strip and draw a scene
-  tag). Not in upstream; no CMake change (header only).
-- Upstream edits (all marked `fork: hr_naming`):
-  - `source/blender/editors/space_outliner/outliner_draw.cc`: name drawing in
-    `outliner_draw_tree_element()` ("Name." section), and the include.
-  - `source/blender/editors/interface/interface_widgets.cc`: `text_clip_middle()` (clip the name,
-    keep the tag), `widget_draw_text()` (draw the tag after the name), `draw_menu_item()` (menus and
-    search lists), and the include.
-  - `source/blender/editors/interface/interface_handlers.cc`: `textedit_begin()` edits the name
-    without its tag; and the include.
-  - `source/blender/editors/space_view3d/view3d_draw.cc`: `draw_selected_name()` shows names
-    without the tag; and the include.
+- New C++ header: `source/blender/editors/include/HR_scene_tag.hh`: all the C++ logic (find,
+  strip and draw a scene tag) and drop-in replacements `hr_naming::fontstyle_draw_ex`,
+  `fontstyle_draw_simple`, `fontstyle_string_width` and `text_clip_middle_ex` with the same
+  arguments as the `ui::` functions. Not in upstream; no CMake change (header only).
+- Upstream edits: each is an include line plus one call swapped from `ui::`/upstream to
+  `hr_naming::`, marked `/* fork: hr_naming */` (about 12 lines in all):
+  - `source/blender/editors/space_outliner/outliner_draw.cc`: name draw and width in
+    `outliner_draw_tree_element()`.
+  - `source/blender/editors/interface/interface_widgets.cc`: `text_clip_middle()`,
+    `widget_draw_text()` and `draw_menu_item()` (2 calls).
+  - `source/blender/editors/interface/interface_handlers.cc`: `textedit_begin()`
+    (`strip_scene_tag_inplace`).
+  - `source/blender/editors/space_view3d/view3d_draw.cc`: `draw_selected_name()`
+    (`strip_scene_tags_in_text`).
   Blender's own unique-name code (`main_namemap.cc`) is unchanged and still makes `.001`, which is
   renamed right after.
 - Settings and data: Preferences › Editing › Duplicate Names (Number Duplicates, Delimiter, Digits,
@@ -88,16 +90,15 @@ Check that `Window.modal_operators`, `ID.session_uid`, `Scene.objects`,
 handlers, `WindowManager.invoke_props_dialog(confirm_text=...)` and the Outliner menus
 `OUTLINER_MT_object`, `OUTLINER_MT_collection`, `OUTLINER_MT_context_menu`,
 `OUTLINER_MT_id_data` still exist. If upstream changes the `.001` format (`id_name_final_build`),
-update `BLENDER_SUFFIX` in `rules.py`. For the C++ blocks: if upstream reworks
-`widget_draw_text()`, `text_clip_middle()`, `draw_menu_item()`, `textedit_begin()`,
-`draw_selected_name()` or the Outliner name drawing, move each block to where the name is now
-clipped, drawn or put in the edit field (`git grep -n "fork: hr_naming"`).
+update `BLENDER_SUFFIX` in `rules.py`. For the C++: a conflict is one swapped call;
+keep upstream's new code and swap the call again (`git grep -n "fork: hr_naming"`). If a
+`ui::` function's arguments change, change the matching wrapper in `HR_scene_tag.hh`.
 
 ## Remove
 First turn Properties › Scene › Scene Names off in files that should lose their tags (clashes get
 `_01`, `_02`). Then, in one commit, delete `scripts/startup/hr_naming/` and
-`source/blender/editors/include/HR_scene_tag.hh`, restore every `fork: hr_naming` block (and the
-`HR_scene_tag.hh` includes) in the four upstream files listed under Files to upstream's version,
+`source/blender/editors/include/HR_scene_tag.hh`, swap every `fork: hr_naming` call back to the
+`ui::`/upstream one and drop the `HR_scene_tag.hh` includes in the four files listed under Files,
 remove the rows in `hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`, and delete this
 file. Optionally delete `hr_naming.json` from both config folders. Names already given
 (`Name_01`, `Name@Scene`) and the `hr_scene_names` scene property stay in saved files; normal

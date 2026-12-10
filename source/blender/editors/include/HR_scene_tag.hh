@@ -9,10 +9,14 @@
  * scripts/startup/hr_naming). The name stays like that in the file; this build draws it as
  * "Camera" followed by the scene name in small grey text. Only a tag that matches an existing
  * scene counts, so any other text with an "@" is drawn as it is.
+ *
+ * All the logic lives here. The upstream files only swap a ui:: call for the hr_naming:: one of
+ * the same name and arguments (marked `fork: hr_naming`), so a merge conflict is one line.
  */
 
 #pragma once
 
+#include <algorithm>
 #include <cstring>
 
 #include "BKE_global.hh"
@@ -20,6 +24,7 @@
 
 #include "BLF_api.hh"
 
+#include "DNA_ID.h"
 #include "DNA_scene_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_vec_types.h"
@@ -92,16 +97,36 @@ inline int scene_tag_offset(const char *name, const int len = -1)
   return -1;
 }
 
-/** `name` without its scene tag, in `buf` when there is one; `name` itself otherwise. */
-inline const char *strip_scene_tag(const char *name, char *buf, const size_t buf_maxncpy)
+/** Cut `str` at its scene tag, in place ("Camera@Scene_02" -> "Camera"). For edit fields. */
+inline void strip_scene_tag_inplace(char *str)
 {
-  const int at = scene_tag_offset(name);
-  if (at <= 0 || size_t(at) >= buf_maxncpy) {
-    return name;
+  const int at = scene_tag_offset(str);
+  if (at > 0) {
+    str[at] = '\0';
   }
-  memcpy(buf, name, size_t(at));
-  buf[at] = '\0';
-  return buf;
+}
+
+/** Remove every " Name@Scene" tag from a line of text such as the viewport info line, in place:
+ * an "@" followed by a scene's tag up to the end, a space or a "|". */
+inline void strip_scene_tags_in_text(char *text)
+{
+  const Main *bmain = G_MAIN;
+  if (bmain == nullptr || text == nullptr) {
+    return;
+  }
+  for (char *at = strchr(text, '@'); at != nullptr; at = strchr(at + 1, '@')) {
+    size_t end = 1;
+    while (at[end] != '\0' && at[end] != ' ' && at[end] != '|') {
+      end++;
+    }
+    for (const Scene &scene : bmain->scenes) {
+      if (at != text && scene_tag_matches(at + 1, end - 1, scene.id.name + 2)) {
+        memmove(at, at + end, strlen(at + end) + 1);
+        at--;
+        break;
+      }
+    }
+  }
 }
 
 /**
@@ -141,5 +166,135 @@ inline int scene_tag_width(const uiFontStyle *fstyle, const char *tag, const siz
   ui::fontstyle_set(fstyle);
   return width;
 }
+
+/* -------------------------------------------------------------------- */
+/** \name Drop-in replacements for the ui:: text functions
+ *
+ * Same arguments as the ui:: function of the same name. Upstream files only swap the call
+ * (marked `fork: hr_naming`), so a merge conflict there is one line.
+ * \{ */
+
+/** #ui::fontstyle_draw_ex(), drawing a scene tag small and grey after the name. The returned
+ * width (`r_info`) includes the tag. */
+inline void fontstyle_draw_ex(const uiFontStyle *fs,
+                              const rcti *rect,
+                              const char *str,
+                              const size_t str_len,
+                              const uchar col[4],
+                              const ui::FontStyleDrawParams *fs_params,
+                              int *r_xofs,
+                              int *r_yofs,
+                              ResultBLF *r_info)
+{
+  const size_t len = strnlen(str, str_len);
+  const int at = scene_tag_offset(str, int(len));
+  if (at <= 0) {
+    ui::fontstyle_draw_ex(fs, rect, str, str_len, col, fs_params, r_xofs, r_yofs, r_info);
+    return;
+  }
+  int xofs = 0, yofs = 0;
+  ResultBLF info{};
+  ui::fontstyle_draw_ex(fs, rect, str, size_t(at), col, fs_params, &xofs, &yofs, &info);
+  const char *tag = str + at + 1;
+  const size_t tag_len = len - size_t(at) - 1;
+  draw_scene_tag(fs, rect, rect->xmin + xofs + info.width, tag, tag_len, col);
+  if (r_xofs) {
+    *r_xofs = xofs;
+  }
+  if (r_yofs) {
+    *r_yofs = yofs;
+  }
+  if (r_info) {
+    *r_info = info;
+    r_info->width += scene_tag_width(fs, tag, tag_len);
+  }
+}
+
+/** #ui::fontstyle_draw_simple(), drawing a scene tag small and grey after the name. */
+inline void fontstyle_draw_simple(
+    const uiFontStyle *fs, const float x, const float y, const char *str, const uchar col[4])
+{
+  const int at = scene_tag_offset(str);
+  if (at <= 0) {
+    ui::fontstyle_draw_simple(fs, x, y, str, col);
+    return;
+  }
+  char name[MAX_ID_NAME];
+  const size_t n = std::min(size_t(at), sizeof(name) - 1);
+  memcpy(name, str, n);
+  name[n] = '\0';
+  ui::fontstyle_draw_simple(fs, x, y, name, col);
+  const char *tag = str + at + 1;
+  uiFontStyle style = *fs;
+  style.shadow = 0;
+  style.points *= 0.8f;
+  const uchar color[4] = {col[0], col[1], col[2], uchar(float(col[3]) * 0.55f)};
+  const float tag_x = x + float(ui::fontstyle_string_width(fs, name)) +
+                      0.35f * float(U.widget_unit);
+  ui::fontstyle_draw_simple(&style, tag_x, y, tag, color);
+  ui::fontstyle_set(fs);
+}
+
+/** #ui::fontstyle_string_width(), as #fontstyle_draw_simple() draws it. */
+inline int fontstyle_string_width(const uiFontStyle *fs, const char *str)
+{
+  const int at = scene_tag_offset(str);
+  if (at <= 0) {
+    return ui::fontstyle_string_width(fs, str);
+  }
+  char name[MAX_ID_NAME];
+  const size_t n = std::min(size_t(at), sizeof(name) - 1);
+  memcpy(name, str, n);
+  name[n] = '\0';
+  const char *tag = str + at + 1;
+  return ui::fontstyle_string_width(fs, name) + scene_tag_width(fs, tag, strlen(tag));
+}
+
+/** #ui::text_clip_middle_ex(): clips only the name, so the scene tag stays whole. */
+inline float text_clip_middle_ex(const uiFontStyle *fstyle,
+                                 char *str,
+                                 const float okwidth,
+                                 const float minwidth,
+                                 const size_t str_maxncpy,
+                                 const char rpart_sep,
+                                 const bool clip_right_if_tight = true,
+                                 const bool shorten_template_variables = false)
+{
+  const int at = scene_tag_offset(str);
+  if (at <= 0) {
+    return ui::text_clip_middle_ex(fstyle,
+                                   str,
+                                   okwidth,
+                                   minwidth,
+                                   str_maxncpy,
+                                   rpart_sep,
+                                   clip_right_if_tight,
+                                   shorten_template_variables);
+  }
+  char tag[MAX_ID_NAME];
+  const size_t tag_n = std::min(strlen(str + at), sizeof(tag) - 1);
+  memcpy(tag, str + at, tag_n);
+  tag[tag_n] = '\0';
+  str[at] = '\0';
+  const float tag_width = float(scene_tag_width(fstyle, tag + 1, strlen(tag + 1)));
+  float width = tag_width;
+  if (str[0] != '\0') {
+    width += ui::text_clip_middle_ex(fstyle,
+                                     str,
+                                     std::max(okwidth - tag_width, 0.0f),
+                                     minwidth,
+                                     str_maxncpy,
+                                     rpart_sep,
+                                     clip_right_if_tight,
+                                     shorten_template_variables);
+  }
+  const size_t used = strlen(str);
+  if (used + tag_n < str_maxncpy) {
+    memcpy(str + used, tag, tag_n + 1);
+  }
+  return width;
+}
+
+/** \} */
 
 }  // namespace blender::hr_naming

@@ -3883,14 +3883,8 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
     text_edit.edit_string = button_string_get_dynamic(but, &text_edit.max_string_size);
   }
 
-  /* fork: hr_naming. Edit only the name, not its scene tag ("Camera@Scene_02" -> "Camera"); the
-   * tag is added back by scripts/startup/hr_naming after the rename. */
-  if (ELEM(but->type, ButtonType::Text, ButtonType::SearchMenu) && text_edit.edit_string) {
-    const int hr_at = hr_naming::scene_tag_offset(text_edit.edit_string);
-    if (hr_at > 0) {
-      text_edit.edit_string[hr_at] = '\0';
-    }
-  }
+  /* fork: hr_naming */
+  hr_naming::strip_scene_tag_inplace(text_edit.edit_string);
 
   if (button_is_float(but) && !button_is_unit(but) &&
       !button_anim_expression_get(but, nullptr, 0) && !no_zero_strip)

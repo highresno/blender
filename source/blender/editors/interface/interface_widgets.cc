@@ -1826,27 +1826,15 @@ static void text_clip_middle(const uiFontStyle *fstyle, Button *but, const rcti 
   char new_drawstr[UI_MAX_DRAW_STR];
   STRNCPY(new_drawstr, but->drawstr.c_str());
   const size_t new_drawstr_maxncpy = sizeof(new_drawstr);
-  /* fork: hr_naming. Clip only the name and keep its scene tag whole (drawn small and grey). */
-  char hr_tag[UI_MAX_DRAW_STR] = "";
-  float hr_tag_width = 0.0f;
-  const int hr_at = hr_naming::scene_tag_offset(new_drawstr);
-  if (hr_at > 0) {
-    STRNCPY(hr_tag, new_drawstr + hr_at);
-    new_drawstr[hr_at] = '\0';
-    hr_tag_width = float(hr_naming::scene_tag_width(fstyle, hr_tag + 1, strlen(hr_tag + 1)));
-  }
-  but->strwidth = text_clip_middle_ex(fstyle,
-                                      new_drawstr,
-                                      max_ff(okwidth - hr_tag_width, 0.0f) /* fork: hr_naming */,
-                                      minwidth,
-                                      new_drawstr_maxncpy,
-                                      '\0',
-                                      clip_right_if_tight,
-                                      shorten_template_variables);
-  if (hr_at > 0) { /* fork: hr_naming */
-    BLI_strncat(new_drawstr, hr_tag, new_drawstr_maxncpy);
-    but->strwidth += int(hr_tag_width);
-  }
+  /* fork: hr_naming */
+  but->strwidth = hr_naming::text_clip_middle_ex(fstyle,
+                                                 new_drawstr,
+                                                 okwidth,
+                                                 minwidth,
+                                                 new_drawstr_maxncpy,
+                                                 '\0',
+                                                 clip_right_if_tight,
+                                                 shorten_template_variables);
   but->drawstr = new_drawstr;
 }
 
@@ -2780,20 +2768,6 @@ static void widget_draw_text(const uiFontStyle *fstyle,
     }
   }
 #endif
-
-  /* fork: hr_naming. "Camera@Scene_02" draws as "Camera" plus a small grey "Scene_02". */
-  const char *hr_tag = nullptr;
-  size_t hr_tag_len = 0;
-  if (but->editstr == nullptr && drawstr == but->drawstr.c_str() && !use_right_only) {
-    const int limit = drawstr_right ? int(drawstr_left_len) : -1;
-    const int at = hr_naming::scene_tag_offset(drawstr, limit);
-    if (at > but->ofs) {
-      hr_tag = drawstr + at + 1;
-      hr_tag_len = size_t((limit < 0 ? int(strlen(drawstr)) : limit) - at - 1);
-      drawstr_left_len = at;
-    }
-  }
-
   /* Draw text underline when the link button is active. */
   if (button_draw_as_link(but) && but->active) {
     float4 color;
@@ -2819,22 +2793,16 @@ static void widget_draw_text(const uiFontStyle *fstyle,
     if (drawlen > 0) {
       FontStyleDrawParams params{};
       params.align = align;
-      fontstyle_draw_ex(fstyle,
-                        rect,
-                        drawstr + but->ofs,
-                        drawlen,
-                        wcol->text,
-                        &params,
-                        &font_xofs,
-                        &font_yofs,
-                        nullptr);
-
-      /* fork: hr_naming. */
-      if (hr_tag) {
-        const int name_width = int(BLF_width(fstyle->uifont_id, drawstr + but->ofs, drawlen));
-        hr_naming::draw_scene_tag(
-            fstyle, rect, rect->xmin + font_xofs + name_width, hr_tag, hr_tag_len, wcol->text);
-      }
+      /* fork: hr_naming */
+      hr_naming::fontstyle_draw_ex(fstyle,
+                                   rect,
+                                   drawstr + but->ofs,
+                                   drawlen,
+                                   wcol->text,
+                                   &params,
+                                   &font_xofs,
+                                   &font_yofs,
+                                   nullptr);
 
       if (but->menu_key != '\0') {
         const char *drawstr_ofs = drawstr + but->ofs;
@@ -6631,38 +6599,20 @@ void draw_menu_item(const uiFontStyle *fstyle,
     const float minwidth = UI_ICON_SIZE;
 
     STRNCPY_UTF8(drawstr, name);
-    /* fork: hr_naming. "Camera@Scene_02" draws as "Camera" plus a small grey "Scene_02". */
-    const int hr_at = hr_naming::scene_tag_offset(name);
-    const char *hr_tag = (hr_at > 0) ? name + hr_at + 1 : nullptr;
-    int hr_tag_width = 0;
-    if (hr_tag && size_t(hr_at) < sizeof(drawstr)) {
-      drawstr[hr_at] = '\0';
-      hr_tag_width = hr_naming::scene_tag_width(fstyle, hr_tag, strlen(hr_tag));
-    }
-    else {
-      hr_tag = nullptr;
-    }
     if (drawstr[0]) {
-      text_clip_middle_ex(fstyle,
-                          drawstr,
-                          okwidth - float(hr_tag_width) /* fork: hr_naming */,
-                          minwidth,
-                          drawstr_maxncpy,
-                          '\0');
+      /* fork: hr_naming */
+      hr_naming::text_clip_middle_ex(fstyle, drawstr, okwidth, minwidth, drawstr_maxncpy, '\0');
     }
 
     int xofs = 0, yofs = 0;
     ResultBLF info;
     FontStyleDrawParams params{};
     params.align = UI_STYLE_TEXT_LEFT;
-    fontstyle_draw_ex(
+    /* fork: hr_naming */
+    hr_naming::fontstyle_draw_ex(
         fstyle, rect, drawstr, sizeof(drawstr), wt->wcol.text, &params, &xofs, &yofs, &info);
-    if (hr_tag) { /* fork: hr_naming */
-      hr_naming::draw_scene_tag(
-          fstyle, rect, rect->xmin + xofs + info.width, hr_tag, strlen(hr_tag), wt->wcol.text);
-    }
     if (r_xmax != nullptr) {
-      *r_xmax = xofs + info.width + hr_tag_width; /* fork: hr_naming */
+      *r_xmax = xofs + info.width;
     }
   }
 
