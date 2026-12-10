@@ -39,7 +39,8 @@ Plan: https://claude.ai/artifact/AFEGGG7wv1ujC9A5LYcr16
 (grill session with Magnus).
 
 ## Files
-- Python: `scripts/startup/hr_node_preview/__init__.py` (operators, timer, Overlays checkbox,
+- Python: `scripts/startup/hr_node_preview/__init__.py` (operators, timer, Overlays checkbox through `WindowManager.hr_preview_active`, a boolean with
+  get/set on the editor's state, never stored,
   viewport label, handlers, keymap).
 - Upstream edits (find all with `git grep -n hr_node_preview`):
   - `scripts/startup/bl_ui/space_node.py`: in `NODE_PT_overlay.draw()`, before the Previews

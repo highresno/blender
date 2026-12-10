@@ -14,6 +14,7 @@ import traceback
 
 import bpy
 from bpy.app.handlers import persistent
+from bpy.props import BoolProperty
 from bpy.types import Operator
 
 MARK = "hr_preview"  # Custom property on every helper node (read by the fork C++).
@@ -611,10 +612,22 @@ def draw_overlay(_panel, context, col):
     """Checkbox in the node editor's Overlays popover (hook in bl_ui/space_node.py)."""
     if not _editor_poll(context):
         return
-    on = _on[context.space_data.tree_type]
+    # Drawn exactly like Blender's own rows in this popover (col.prop of a boolean).
     col.separator()
-    col.operator(NODE_OT_hr_preview_active.bl_idname, text="Preview Active",
-                 icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT', emboss=False)
+    col.prop(context.window_manager, "hr_preview_active", text="Preview Active")
+
+
+def _prop_get(_self):
+    space = bpy.context.space_data
+    tree_type = getattr(space, "tree_type", None)
+    return bool(_on.get(tree_type, False))
+
+
+def _prop_set(_self, value):
+    space = bpy.context.space_data
+    tree_type = getattr(space, "tree_type", None)
+    if tree_type in _on and _on[tree_type] != bool(value):
+        set_on(tree_type, bool(value))
 
 
 def _overlay_funcs():
@@ -740,6 +753,12 @@ def _register():
     global _draw_handle
     for cls in classes:
         bpy.utils.register_class(cls)
+    # Checkbox state for the Overlays popover: reads and sets the state of the editor it is in.
+    bpy.types.WindowManager.hr_preview_active = BoolProperty(
+        name="Preview Active",
+        description="Show the active node's result in the viewport, as if the nodes after it "
+        "were muted. Nothing in the node tree changes (Alt+V)",
+        get=_prop_get, set=_prop_set, options={'SKIP_SAVE'})
     _overlay_funcs().insert(0, draw_overlay)
     for name, fn in _handlers:
         getattr(bpy.app.handlers, name).append(fn)
@@ -768,6 +787,7 @@ def _unregister():
             handlers.remove(fn)
     if draw_overlay in _overlay_funcs():
         _overlay_funcs().remove(draw_overlay)
+    del bpy.types.WindowManager.hr_preview_active
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
 
