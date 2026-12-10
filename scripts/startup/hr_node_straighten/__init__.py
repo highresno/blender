@@ -1,18 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Straighten Links (Shift+E in the node editor, Node menu, right-click menu). Moves nodes up
-# or down so outputs line up with the inputs they feed and links are straight, with a short glide.
+# fork: Straighten Links (Shift+E in the node editor, Node menu, right-click menu). Lines up the
+# selected nodes (rule in layout.py), with a short glide.
 # Socket positions come from NodeLink.hr_from_location / hr_to_location (fork C++ in
-# rna_nodetree.cc). See UPSTREAM.md › Local changes › Straighten links.
+# rna_nodetree.cc). See docs/features/hr_node_straighten.md.
 
 import time
 
 import bpy
-from bpy.props import EnumProperty
 from bpy.types import Operator
 
 from . import layout
 
-DURATION = 0.18  # Seconds for the glide.
+GLIDE = 0.18  # Seconds for the glide.
 TOLERANCE = 3.0  # Pixels a link end may sit outside its node box (socket circles, rounding).
 
 
@@ -46,22 +45,22 @@ def _inside(box, x, y):
             lo - TOLERANCE <= y <= hi + TOLERANCE)
 
 
-def compute_targets(context, scope):
+def compute_targets(context):
     """Return ({node: (x, y)} new absolute locations, message or None)."""
     tree = context.space_data.edit_tree
     scale = _scale(context)
     nodes = [n for n in tree.nodes if _is_layout_node(n)]
     # Nodes that were never drawn have no size and no socket positions yet.
     nodes = [n for n in nodes if n.dimensions[0] > 0 and n.dimensions[1] > 0]
-    if not nodes:
-        return {}, "Nothing to straighten"
-
-    selected = [n for n in nodes if n.select]
-    if scope == 'AUTO':
-        scope = 'SELECTED' if len(selected) >= 2 else 'ALL'
-    movable = set(selected) if scope == 'SELECTED' else set(nodes)
+    # Only selected nodes move; the rest stay where they are and are kept clear of.
+    movable = {n for n in nodes if n.select}
     if not movable:
-        return {}, "No nodes selected"
+        return {}, "Select nodes to straighten"
+    if len(movable) == 1:
+        # One node selected: line up the nodes feeding it directly; it stays still itself.
+        (only,) = movable
+        movable |= {l.from_node for l in tree.links
+                    if l.to_node == only and not l.is_hidden and l.from_node in nodes}
 
     boxes = {n: _box(n, scale, n in movable) for n in nodes}
 
@@ -70,29 +69,23 @@ def compute_targets(context, scope):
         if link.is_hidden:
             continue
         src, dst = link.from_node, link.to_node
-        if src not in boxes or dst not in boxes:
+        if src not in movable or dst not in movable:
             continue
         fx, fy = (v * scale for v in link.hr_from_location)
         tx, ty = (v * scale for v in link.hr_to_location)
         # Positions are only valid after the editor drew these sockets.
         if not (_inside(boxes[src], fx, fy) and _inside(boxes[dst], tx, ty)):
             continue
-        visible_inputs = [s for s in dst.inputs if s.enabled and not s.hide]
-        try:
-            rank = visible_inputs.index(link.to_socket)
-        except ValueError:
-            rank = len(visible_inputs)
         links.append(layout.Link(src=src, dst=dst, out_offset=fy - boxes[src].top,
-                                 in_offset=ty - boxes[dst].top, rank=rank))
+                                 in_offset=ty - boxes[dst].top))
     if not links:
-        return {}, "No links to straighten"
+        return {}, "No links between the selected nodes"
 
-    active = tree.nodes.active if tree.nodes.active in movable else None
-    tops = layout.solve(boxes, links, active=active,
-                        gap_y=layout.GAP_Y * scale, gap_x=layout.GAP_X * scale)
-    targets = {n: (n.location_absolute.x, top / scale) for n, top in tops.items()}
+    spots = layout.solve(boxes, links, gap_y=layout.GAP_Y * scale,
+                         gap_x=layout.GAP_X * scale, gap_column=layout.GAP_COLUMN * scale)
+    targets = {n: (x / scale, top / scale) for n, (x, top) in spots.items()}
     if not targets:
-        return {}, "Links are already straight"
+        return {}, "Already in place"
     return targets, None
 
 
@@ -101,20 +94,10 @@ def _ease(t):
 
 
 class NODE_OT_hr_straighten_links(Operator):
-    """Move nodes up or down so outputs line up with the inputs they feed and links are straight"""
+    """Line up the selected nodes: the node feeding each top input sits level with it, the others stack below"""
     bl_idname = "node.hr_straighten_links"
     bl_label = "Straighten Links"
     bl_options = {'REGISTER', 'UNDO'}
-
-    scope: EnumProperty(
-        name="Nodes",
-        items=(
-            ('AUTO', "Auto", "Selected nodes when two or more are selected, otherwise all nodes"),
-            ('SELECTED', "Selected", "Only move selected nodes"),
-            ('ALL', "All", "Move any node in the tree"),
-        ),
-        default='AUTO',
-    )
 
     @classmethod
     def poll(cls, context):
@@ -122,7 +105,7 @@ class NODE_OT_hr_straighten_links(Operator):
         return space is not None and space.type == 'NODE_EDITOR' and space.edit_tree is not None
 
     def execute(self, context):
-        targets, message = compute_targets(context, self.scope)
+        targets, message = compute_targets(context)
         if message:
             self.report({'INFO'}, message)
             return {'CANCELLED'}
@@ -131,12 +114,13 @@ class NODE_OT_hr_straighten_links(Operator):
         return {'FINISHED'}
 
     def invoke(self, context, event):
-        targets, message = compute_targets(context, self.scope)
+        targets, message = compute_targets(context)
         if message:
             self.report({'INFO'}, message)
             return {'CANCELLED'}
         self._moves = [(node, tuple(node.location_absolute), location)
                        for node, location in targets.items()]
+        self._duration = GLIDE
         self._start = time.monotonic()
         wm = context.window_manager
         self._timer = wm.event_timer_add(1.0 / 60.0, window=context.window)
@@ -147,7 +131,7 @@ class NODE_OT_hr_straighten_links(Operator):
         if event.type != 'TIMER':
             return {'RUNNING_MODAL'} if event.type not in {'ESC', 'RIGHTMOUSE'} else \
                 self._finish(context)
-        t = min(1.0, (time.monotonic() - self._start) / DURATION)
+        t = min(1.0, (time.monotonic() - self._start) / self._duration)
         k = _ease(t)
         for node, (x0, y0), (x1, y1) in self._moves:
             node.location_absolute = (x0 + (x1 - x0) * k, y0 + (y1 - y0) * k)

@@ -21,7 +21,7 @@ FEATURES = (
     Feature("hr_naming", "Duplicate Names", True, "hr_naming",
             "Copies are named Name_01, Name_02; scene tags Name_01@Scene."),
     Feature("hr_node_straighten", "Straighten Links", True, "hr_node_straighten",
-            "Shift+E in the node editor straightens links."),
+            "Shift+E lines up the selected nodes so links run straight."),
     Feature("hr_node_preview", "Preview Active", True, "hr_node_preview",
             "Alt+V shows the active node's result in the viewport."),
     Feature("hr_node_thumbnails", "Node Previews", True, "hr_node_thumbnails",

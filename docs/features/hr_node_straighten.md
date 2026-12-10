@@ -6,13 +6,20 @@
 - Depends on: nothing
 
 ## What
-"Straighten Links" in the node editor (Shift+E, Node menu, right-click menu) moves nodes up or
-down so each output lines up with the input it feeds and the link is a straight line. It keeps the
-most downstream node (or a selected node's unselected neighbours) still, straightens the most
-important links first (top input sockets, links that are almost straight), slides a node to the
-nearest free spot when its straight spot is taken, and glides the nodes there in 0.18 s. Two or
-more nodes selected: only those move; otherwise the whole tree. One undo step. Never moves nodes
-sideways and never touches frames.
+"Straighten Links" in the node editor (Shift+E, Node menu, right-click menu) lines up the selected
+nodes; nothing else ever moves. With one node selected, the nodes feeding it directly line up
+(it stays still). Rule, agreed with Magnus 2026-12-10:
+- The most downstream selected nodes (no link to another selected node) stay still.
+- For each node, the node feeding its topmost linked input sits level with it, so that link is
+  straight. For a multi-input socket (Join Geometry) the topmost link counts.
+- The nodes feeding its other inputs stack directly below that one (20 px), in socket order
+  top to bottom (multi-input links in their drawn order), so links do not cross.
+- Every node feeding a node gets its right edge a fixed 40 px left of it.
+- This repeats through the whole selected tree. A node feeding two nodes belongs to the one
+  nearest the output; its other link stays curved.
+- Nothing overlaps: a node whose spot is taken (by a placed node or an unselected node) moves down
+  past it. Links pointing backwards (right to left) and links to unselected nodes are ignored.
+Nodes glide there in 0.18 s. One undo step. Never touches frames.
 
 ## Why
 Magnus wants a smooth one-key clean-up that makes noodles straight. Python cannot see where
@@ -34,7 +41,9 @@ read-only C++ addition exposes the drawn link end points.
 editor straightens links".
 
 ## Debug
-- Runs: Shift+E in a node editor; "Straighten Links" in the Node menu.
+- Runs: Shift+E in a node editor with nodes selected; "Straighten Links" in the Node menu.
+- Wrong layout: the rule is all in `layout.solve()` (no bpy), so a case can be rebuilt with
+  `Box`/`Link` values and run with plain `python3`.
 - Wrong positions: compare `link.hr_from_location`/`hr_to_location` with what is drawn; the getter
   copies `socket_link_connection_location()` in `drawnode.cc`.
 - Switch off: Shift+E does nothing new. Still active: the two read-only RNA properties (harmless).
