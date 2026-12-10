@@ -7,7 +7,8 @@
 
 ## What
 Shift+E in the node editor opens the Node Layout pie (2026-12-10, Magnus): Clean Up at the top,
-Straighten Links on the right, Space Horizontally on the left, Space Vertically at the bottom. The
+Straighten Links on the right, Space Horizontally on the left, Space Vertically at the bottom,
+Node Options top left, Unconnected Sockets top right. The
 same four are in Node menu › Node Layout, the right-click menu, and the sidebar panel. All of them
 move only selected nodes (one node selected: it and the nodes feeding it directly, it stays
 still), glide there (Glide Time, 0 = instant), are one undo step, and never touch frames.
@@ -35,6 +36,13 @@ it moves left (never up or down) until it is free, so the tree can get wide and 
 long. A node feeding two nodes is level with the one nearest the output (first reached from the
 right); its other link stays as it falls.
 
+**Node Options / Unconnected Sockets** (`toggles.py`, top left and top right in the pie, Magnus
+2026-12-10): Blender's own toggles (`node.options_toggle`, `node.hide_socket_toggle`), but links
+that were straight stay straight. 0.05 s after the toggle (once the editor has redrawn the nodes
+and the new socket positions are known), each node with a straight link to a node on its right
+moves up or down so it is straight again, from the output side to the left; feeders follow. Only
+in the pie; Blender's own menu entries and Ctrl+H are unchanged.
+
 **Space Horizontally / Space Vertically** (`spacing.py`): selected nodes that overlap on X form a
 column. Horizontally: X Spacing between neighbouring columns, the right column stays, each column
 moves as a block. Vertically: in each column, Y Spacing between the nodes in their current order,
@@ -53,7 +61,8 @@ read-only C++ addition exposes the drawn link end points.
 ## Files
 - Python: `scripts/startup/hr_node_straighten/` (`__init__.py` the four operators, glide, pie,
   menus, keymap; without bpy: `layout.py` Clean Up, `straight.py` Straighten Links, `spacing.py`
-  Space; `settings.py` sidebar panel, settings and defaults).
+  Space; `toggles.py` Node Options / Unconnected Sockets that keep links straight; `settings.py`
+  sidebar panel, settings and defaults).
 - Upstream edits: `source/blender/makesrna/intern/rna_nodetree.cc`, two `fork: hr_node_straighten`
   blocks adding
   read-only `NodeLink.hr_from_location` and `NodeLink.hr_to_location` (getters next to
@@ -70,6 +79,9 @@ editor straightens links".
 - Runs: Shift+E pie in a node editor with nodes selected; Node menu › Node Layout; sidebar ›
   Tool › Node Layout. Operators: `node.hr_clean_up`, `node.hr_straighten_links`,
   `node.hr_space_horizontally`, `node.hr_space_vertically`; pie `NODE_MT_hr_node_layout_pie`.
+- Known weak spot: the pie toggles read socket positions 0.05 s later from a timer; if the editor
+  has not redrawn by then, links stay bent (run it again). Their position fix is not a separate
+  undo step (Ctrl+Z undoes the toggle and the fix together).
 - Known weak spot: curved links from a stacked multi-input group (Join Geometry) can run over
   the side column below them.
 - Wrong layout: the rules are in `layout.solve()`, `straight.straighten()` and `spacing.py` (no

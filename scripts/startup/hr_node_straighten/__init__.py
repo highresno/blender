@@ -10,7 +10,7 @@ import time
 import bpy
 from bpy.types import Operator
 
-from . import layout, settings, spacing, straight
+from . import layout, settings, spacing, straight, toggles
 
 TOLERANCE = 3.0  # Pixels a link end may sit outside its node box (socket circles, rounding).
 
@@ -226,6 +226,9 @@ class NODE_MT_hr_node_layout_pie(bpy.types.Menu):
         pie.operator(NODE_OT_hr_straighten_links.bl_idname, icon='ALIGN_MIDDLE')
         pie.operator(NODE_OT_hr_space_vertically.bl_idname, icon='EMPTY_SINGLE_ARROW')
         pie.operator(NODE_OT_hr_clean_up.bl_idname, icon='BRUSH_DATA')
+        # Top left, top right: Blender's toggles, but straight links stay straight.
+        pie.operator(toggles.NODE_OT_hr_options_toggle.bl_idname, icon='PREFERENCES')
+        pie.operator(toggles.NODE_OT_hr_hide_socket_toggle.bl_idname, icon='HIDE_OFF')
 
 
 def draw_menu(self, context):
@@ -234,7 +237,8 @@ def draw_menu(self, context):
 
 
 classes = (NODE_OT_hr_clean_up, NODE_OT_hr_straighten_links, NODE_OT_hr_space_horizontally,
-           NODE_OT_hr_space_vertically, NODE_MT_hr_node_layout, NODE_MT_hr_node_layout_pie)
+           NODE_OT_hr_space_vertically, *toggles.classes, NODE_MT_hr_node_layout,
+           NODE_MT_hr_node_layout_pie)
 
 addon_keymaps = []
 
