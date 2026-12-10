@@ -182,12 +182,18 @@ function Invoke-Launch {
 # One swap at a time: two helpers racing each other can move both builds away (seen in Imagine).
 # A second helper leaves the work to the first, which installs whatever is staged once Blender
 # has closed.
+# Tells Blender the helper is running (swap.ready holds Blender's pid): only then does it quit.
+function Write-Ready {
+  [System.IO.File]::WriteAllText((Join-Path $HrHome 'swap.ready'), "$WaitPid", (New-Object System.Text.UTF8Encoding $false))
+}
+
 function Invoke-Swap {
   $lock = $null
   try {
     $lock = [System.IO.File]::Open((Join-Path $HrHome 'swap.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
   } catch {
     Write-Log 'another update is already being installed'
+    Write-Ready
     return
   }
   try { Invoke-SwapLocked } finally {
@@ -197,7 +203,8 @@ function Invoke-Swap {
 }
 
 function Invoke-SwapLocked {
-  Write-Log 'swap: waiting for Blender to close'
+  Write-Log "swap: waiting for Blender ($WaitPid) to close"
+  Write-Ready
   if ($WaitPid -gt 0) {
     $p = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
     if ($p) {

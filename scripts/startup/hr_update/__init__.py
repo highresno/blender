@@ -46,7 +46,9 @@ class _S:
     auto_at = 0.0           # when the automatic update starts (0 = not counting down)
     redraw = False
     health_written = False
-    restart_target = ("", "", "")
+    helper = None           # the swap helper, until it reports it is running
+    helper_until = 0.0
+    restart_target = ("", "", "", False)
 
 
 S = _S()
@@ -112,7 +114,7 @@ def has_update():
 
 
 def busy():
-    return S.job is not None or S.restart_at > 0.0
+    return S.job is not None or S.restart_at > 0.0 or S.helper is not None
 
 
 # ---------------------------------------------------------------------------
@@ -148,7 +150,7 @@ def icon_id():
     if _previews is None:
         return 0
     tone = _tone()
-    if S.job is not None or S.restart_at:
+    if S.job is not None or S.restart_at or S.helper is not None:
         frame = int(round(RING_FRAMES * S.job.progress["percent"] / 100.0)) if S.job else RING_FRAMES
         key = "ring_{:02d}_{:s}".format(max(0, min(RING_FRAMES, frame)), tone)
     elif S.dot:
@@ -329,27 +331,51 @@ def restart(result):
     _, commit, message = result
     # The helper starts first, before anything risky (saving, quitting): it waits for Blender to
     # close however that happens, even in a crash, then installs the new build and opens the file.
+    # Blender quits only once the helper says it is running (see helper_started).
     save = bpy.data.is_dirty
     try:
         open_file = _work_path() if save else bpy.data.filepath
-        helper = E.start_swap(os.getpid(), open_file)
+        S.helper = E.start_swap(os.getpid(), open_file)
     except OSError as ex:
         set_notice("failed", "Could not restart", str(ex), actions=("dismiss",))
         S.approved_save = False
         return
+    S.helper_until = time.time() + 20.0
+    S.restart_target = (commit, message, open_file, save)
+    toast("Restarting", "Opening " + E.short(commit), seconds=0)
+
+
+def helper_failed():
+    """The helper exited or never reported in: stay open, say so, and tell the AI."""
+    helper, S.helper = S.helper, None
+    E.stop_helper(helper)
+    S.approved_save = False
+    S.toast = None
+    log = E.swap_helper_tail()
+    set_notice("failed", "Could not restart",
+               "The helper that installs the update did not start. Blender stays open; nothing changed.",
+               log=log, actions=("retry", "log", "dismiss"))
+    E.report("Swap helper did not start",
+             "Blender staged `{:s}` but the swap helper (hr.ps1 swap) never reported in, so Blender "
+             "did not quit.\n\nswap-helper.log:\n```\n{:s}\n```\n".format(S.restart_target[0], log or "(empty)"))
+
+
+def helper_started():
+    """The helper is waiting for Blender to close: save the work, then quit."""
+    helper, S.helper = S.helper, None
+    commit, _message, open_file, save = S.restart_target
     try:
         if save:
             _save_work(open_file)
     except Exception as ex:  # noqa: BLE001
         E.stop_helper(helper)
+        S.toast = None
         set_notice("failed", "Could not save your work", str(ex), actions=("dismiss",))
         S.approved_save = False
         return
     S.approved_save = False
     S.ready = None
-    S.restart_target = (commit, message, open_file)
-    S.restart_at = time.time() + 0.6  # let the top bar show "Restarting" first
-    toast("Restarting", "Opening " + E.short(commit), seconds=0)
+    S.restart_at = time.time() + 0.3  # let the top bar show "Restarting" first
 
 
 def do_restart():
@@ -461,6 +487,12 @@ def tick():
         if S.job.result is not None:
             finish_job(S.job.result)
         tag_redraw()  # ring and progress text
+
+    if S.helper is not None:
+        if E.swap_ready(os.getpid()):
+            helper_started()
+        elif S.helper.poll() is not None or now >= S.helper_until:
+            helper_failed()
 
     if S.restart_at and now >= S.restart_at:
         S.restart_at = 0.0
@@ -791,7 +823,7 @@ class TOPBAR_PT_hr_updates(Panel):
             commit, message, pr = job.commit, job.message, job.progress
             step, index, pct, detail = pr["step"], pr["index"], pr["percent"], pr["detail"]
         else:
-            commit, message, _ = S.restart_target
+            commit, message = S.restart_target[:2]
             step, index, pct, detail = E.RESTART, E.STEPS, 100.0, "Opening " + E.short(commit)
         col.label(text="Updating to " + E.short(commit) if commit else "Updating")
         if message:

@@ -30,6 +30,12 @@ Reports that cannot reach GitHub stay in `logs\reports\`. "Update and restart" s
 helper before saving and quitting, so the new build is installed even if Blender crashes while it
 closes; saving and quitting run with a full window context.
 
+Since 2026-12-10: updates kept "crashing" at ~98% because the swap helper was started with
+`DETACHED_PROCESS`, and PowerShell without any console never ran a line, so Blender quit and
+nothing started it again. Now it starts with `CREATE_NO_WINDOW`, its output goes to
+`logs\swap-helper.log`, and Blender quits only after the helper writes `swap.ready` (Blender's
+pid). If it does not within 20 s, Blender stays open with "Could not restart" and reports it.
+
 ## Why
 Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is pushed,
 and a broken build can never leave him without a working Blender. He also keeps the official
@@ -54,7 +60,8 @@ scripts/startup/hr_update`).
 
 ## Debug
 - Logs on the PC: `%LOCALAPPDATA%\BlenderBrew\logs` (`hr.log`, `build-*.log`, `launch-*.log`,
-  `reports\`), and `%TEMP%\blender.crash.txt`. The AI cannot reach the PC: give Magnus a
+  `reports\`, `swap-helper.log`, `crash-python.log`; launch logs are appended per start), and
+  `%TEMP%\blender.crash.txt` (often the official Blender's: check its hash). The AI cannot reach the PC: give Magnus a
   PowerShell one-liner that copies the logs to the clipboard.
 - Failed builds and crashes arrive as GitHub issues in `highresno/blender` (needs `gh` logged in
   on the PC; if no issue arrives, ask for the logs).

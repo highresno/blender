@@ -529,22 +529,61 @@ def report(title, body):
     threading.Thread(target=work, name="hr_update_report", daemon=True).start()
 
 
+def swap_ready_path():
+    return os.path.join(home(), "swap.ready")
+
+
+def swap_helper_log():
+    return os.path.join(home(), "logs", "swap-helper.log")
+
+
+def swap_ready(blender_pid):
+    """True once the helper has started and is waiting for this Blender to close."""
+    try:
+        with open(swap_ready_path(), "r", encoding="utf-8-sig") as fh:
+            return fh.read().strip() == str(blender_pid)
+    except OSError:
+        return False
+
+
 def start_swap(blender_pid, open_file=""):
-    """Starts the helper that swaps app\\staged in once Blender has closed."""
+    """Starts the helper that swaps app\\staged in once Blender has closed. It writes swap.ready
+    (with Blender's pid) when it is running; until then Blender must not quit."""
     h = home()
-    args = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+    try:
+        os.remove(swap_ready_path())
+    except OSError:
+        pass
+    args = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", os.path.join(h, "hr.ps1"), "swap", "-WaitPid", str(blender_pid)]
     if open_file:
         args += ["-Open", open_file]
-    # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB: outlives Blender.
-    flags = 0x00000008 | 0x00000200 | 0x01000000
-    for f in (flags, flags & ~0x01000000):  # a job object may refuse the breakaway
-        try:
-            return subprocess.Popen(args, cwd=h, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.DEVNULL, creationflags=f, close_fds=True)
-        except OSError:
-            if f != flags:
-                raise
+    os.makedirs(os.path.dirname(swap_helper_log()), exist_ok=True)
+    log = open(swap_helper_log(), "a", encoding="utf-8")
+    log.write("\n==== {:s} {:s}\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), " ".join(args)))
+    log.flush()
+    # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB: outlives Blender.
+    # Not DETACHED_PROCESS: PowerShell without any console can die before running a line, which
+    # left Blender closed with nothing to start it again.
+    flags = 0x08000000 | 0x00000200 | 0x01000000
+    try:
+        for f in (flags, flags & ~0x01000000):  # a job object may refuse the breakaway
+            try:
+                return subprocess.Popen(args, cwd=h, stdin=subprocess.DEVNULL, stdout=log,
+                                        stderr=subprocess.STDOUT, creationflags=f)
+            except OSError:
+                if f != flags:
+                    raise
+    finally:
+        log.close()
+
+
+def swap_helper_tail(lines=30):
+    try:
+        with open(swap_helper_log(), "r", encoding="utf-8", errors="replace") as fh:
+            return "".join(fh.readlines()[-lines:])
+    except OSError:
+        return ""
 
 
 def stop_helper(proc):
