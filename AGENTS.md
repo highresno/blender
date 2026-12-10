@@ -28,6 +28,14 @@ so each feature can be found, debugged, switched off and removed on its own. Nam
 - Timers and handlers catch their own errors and call `hr_features.report_error("<id>")`, so
   the error shows in Preferences › Add-ons › Brew Features.
 
+## UI
+- UI added to Blender's own menus, panels and headers copies the drawing of its neighbours: the
+  same layout calls (`col.prop` of a real boolean for a checkbox, not an operator with a checkbox
+  icon), the same spacing, separators and label style. Read the neighbouring rows in `bl_ui/` and
+  match them before writing the row.
+- UI is built in the cloud without seeing it on screen. Say so explicitly when you deliver it
+  ("not seen on screen"), and ask Magnus to check how it looks.
+
 ## Debugging one feature
 - Start from `docs/features/<id>.md` › Debug and `git log --grep "Feature: <id>"`.
 - Magnus can copy a report (Brew Features › Copy Report) with version, commit, states and errors.
