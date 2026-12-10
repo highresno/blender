@@ -82,7 +82,10 @@ value nodes in the viewport".
   `hr_preview` (nothing has it then) and `NodeSocket.hr_inspect_value()` (unused).
 
 ## On sync
-If one of the C++ files conflicts, re-add the `fork: hr_node_preview` lines. Check that
+If one of the C++ files conflicts, re-add the `fork: hr_node_preview` lines. If upstream reworks
+`NODE_PT_overlay.draw()` in `scripts/startup/bl_ui/space_node.py`, put the `hr_draw_funcs` loop
+back right before Blender's Previews block (Node Previews draws its checkbox through it and relies
+on sitting just above Blender's Flat | 3D row). Check that
 `node_update_nodetree()` still computes `draw_bounds` before drawing and that culling, selection
 and socket picking still use them; that `node_link_is_hidden()` is still the one check for hidden
 links; that `ntreeShaderOutputNode()` is still how EEVEE and Cycles pick the output; and that
@@ -98,5 +101,8 @@ node_draw.cc, node_shader_tree.cc, node_socket_tooltip.cc, rna_node_socket.cc, t
 hr_node_straighten) or `git revert` the commits above, remove the row in
 `hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`, and delete this file. Files saved with
 it never contain helpers, so nothing else needs cleaning.
-`hr_node_thumbnails` (Node Previews) reads `NodeSocket.hr_inspect_value()` for its Geometry Nodes
-text: keep that C++ (node_socket_tooltip.cc, rna_node_socket.cc) or remove that feature too.
+`hr_node_thumbnails` (Node Previews) uses two parts of this feature: `NodeSocket.hr_inspect_value()`
+for its Geometry Nodes text, and the Overlays hook in `space_node.py` for its checkbox. If Node
+Previews stays, keep that C++ (node_socket_tooltip.cc, rna_node_socket.cc) and the hook, and move
+their markers and doc lines to `hr_node_thumbnails`. Otherwise remove the hook too (the
+`hr_draw_funcs` loop in `NODE_PT_overlay.draw()`) and remove Node Previews as well.
