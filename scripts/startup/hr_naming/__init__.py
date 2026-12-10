@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: Magnus's duplicate names. Copies are numbered Stol_01, Stol_02 (the original too) instead of
 # Stol, Stol.001; the width grows for the whole group (01, 001, 0001) or is fixed. Object data
-# follows its object's name. Settings: Preferences › Add-ons › Brew Features › Duplicate Names.
+# follows its object's name. Full Copy of a scene prefixes the copies with the scene's name
+# (scene_copy.py). Settings: Preferences › Add-ons › Brew Features › Duplicate Names.
 # Doc: docs/features/hr_naming.md.
 
 import json
@@ -12,7 +13,7 @@ from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Operator, PropertyGroup
 
-from . import rules
+from . import rules, scene_copy
 
 ACTIVE = (not bpy.app.background) or bool(os.environ.get("HR_NAMING_FORCE"))
 
@@ -35,6 +36,7 @@ DEFAULTS = {
     "delimiter": "_",
     "digits": "AUTO",
     "data_follows_object": True,
+    "scene_prefix": True,
     "objects": True,
     "collections": True,
     "data": True,
@@ -121,6 +123,9 @@ class HR_NamingProps(PropertyGroup):
     data_follows_object: _bool("data_follows_object", "Data Follows Object",
                                "Object data (mesh, camera, light ...) used by one object gets "
                                "the object's name")
+    scene_prefix: _bool("scene_prefix", "Scene Prefix on Full Copy",
+                         "Full Copy of a scene asks for its name and puts it in front of the "
+                         "name of everything copied: Bad_Cube_01")
     objects: _bool("objects", "Objects", "Number duplicated objects")
     collections: _bool("collections", "Collections", "Number duplicated collections")
     data: _bool("data", "Object Data", "Number duplicated meshes, cameras, lights and other data")
@@ -319,6 +324,29 @@ def process(renumber_ids=None):
         S.busy = False
 
 
+def scene_copy_step():
+    """A Full Copy of a scene since the last snapshot: prefix what it made (Bad_Cube_01).
+    Returns {(attr, uid): old_name}, empty if there was none."""
+    if not SETTINGS["scene_prefix"] or S.busy or not S.ready:
+        return {}
+    attrs = [a for cat_attrs in CATEGORIES.values() for a in cat_attrs]
+    found = scene_copy.find(S.known, attrs, eligible)
+    if not found:
+        return {}
+    S.busy = True
+    try:
+        scene, ids = found
+        parser = rules.Parser(SETTINGS["delimiter"])
+        renamed = scene_copy.apply(scene, ids,
+                                   scene_copy.suggest(parser, scene, SETTINGS["digits"]))
+        if SETTINGS["data_follows_object"]:
+            renamed.update(_follow_data([i for a, i in ids if a == "objects"]))
+        return renamed
+    finally:
+        snapshot()
+        S.busy = False
+
+
 # ---------------------------------------------------------------------------
 # Undo: the renaming is its own undo step right after the duplicate. Undoing or redoing across
 # it steps over the in-between state (with .001 names) so one Ctrl+Z still undoes one duplicate.
@@ -414,7 +442,8 @@ def tick():
             return 0.25
         if _modal_running():
             return 0.2
-        renamed = process()
+        copied = scene_copy_step()
+        renamed = copied or process()
     except Exception:  # never let the timer die
         hr_features.report_error("hr_naming")
         return 1.0
@@ -426,6 +455,8 @@ def tick():
             try:
                 with bpy.context.temp_override(**ov):
                     bpy.ops.ed.undo_push(message=UNDO_MESSAGE)
+                    if copied:
+                        bpy.ops.hr_naming.name_scene_copy('INVOKE_DEFAULT')
             except RuntimeError:
                 pass
     return 0.25
@@ -480,6 +511,7 @@ def _draw_settings(layout, context):
                                              example.build("Chair", 2, w)))
     col.separator()
     col.prop(p, "data_follows_object")
+    col.prop(p, "scene_prefix")
     col.separator()
     sub = col.column(heading="Number")
     sub.prop(p, "objects")
@@ -497,7 +529,7 @@ def draw_menu(self, context):
 MENUS = ("OUTLINER_MT_object", "OUTLINER_MT_collection", "OUTLINER_MT_context_menu",
          "OUTLINER_MT_id_data")
 
-classes = (HR_NamingProps, HR_NAMING_OT_renumber)
+classes = (HR_NamingProps, HR_NAMING_OT_renumber, scene_copy.HR_NAMING_OT_name_scene_copy)
 
 HANDLERS = (
     ("load_post", _on_load),
