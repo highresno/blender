@@ -1791,8 +1791,8 @@ static bool rna_NodeLink_is_hidden_get(PointerRNA *ptr)
   return bke::node_link_is_hidden(*link);
 }
 
-/* fork: where the link starts and ends as last drawn, in node-tree units (same as
- * Node.location_absolute), for hr_node_straighten. Mirrors socket_link_connection_location() in
+/* fork: hr_node_straighten. Where the link starts and ends as last drawn, in node-tree units
+ * (same as Node.location_absolute). Mirrors socket_link_connection_location() in
  * drawnode.cc, which lives in the editor module. */
 static void rna_NodeLink_hr_from_location_get(PointerRNA *ptr, float *value)
 {
@@ -10366,7 +10366,7 @@ static void rna_def_node_link(BlenderRNA *brna)
   RNA_def_property_override_flag(prop, PROPOVERRIDE_NO_COMPARISON);
   RNA_def_property_ui_text(prop, "Is Hidden", "Link is hidden due to invisible sockets");
 
-  /* fork: read-only drawn end points (see UPSTREAM.md, Straighten links). */
+  /* fork: hr_node_straighten. Read-only drawn end points (docs/features/hr_node_straighten.md). */
   prop = RNA_def_property(srna, "hr_from_location", PROP_FLOAT, PROP_XYZ);
   RNA_def_property_array(prop, 2);
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);

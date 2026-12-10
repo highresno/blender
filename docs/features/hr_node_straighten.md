@@ -22,7 +22,8 @@ read-only C++ addition exposes the drawn link end points.
 ## Files
 - Python: `scripts/startup/hr_node_straighten/` (`__init__.py` operator, glide, menus, keymap;
   `layout.py` the layout without bpy).
-- Upstream edits: `source/blender/makesrna/intern/rna_nodetree.cc`, two fork blocks adding
+- Upstream edits: `source/blender/makesrna/intern/rna_nodetree.cc`, two `fork: hr_node_straighten`
+  blocks adding
   read-only `NodeLink.hr_from_location` and `NodeLink.hr_to_location` (getters next to
   `rna_NodeLink_swap_multi_input_sort_id`, properties before `multi_input_sort_id`).
 - Settings and data: none, nothing saved in .blend files or preferences.
