@@ -108,7 +108,9 @@ function Start-Blender([string]$Channel, [string]$Commit, [string[]]$Files) {
   $quoted = @('"' + $exe + '"')
   foreach ($f in $Files) { if ($f) { $quoted += '"' + $f + '"' } }
   $log = Join-Path $Logs ("launch-{0}.log" -f (Short $Commit))
-  $psi.Arguments = '/d /s /c "' + ($quoted -join ' ') + ' > "' + $log + '" 2>&1"'
+  # Appended, not overwritten: what a crashed session printed survives the next start.
+  Add-Content -Path $log -Value ("`r`n==== {0} start {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Commit) -Encoding UTF8
+  $psi.Arguments = '/d /s /c "' + ($quoted -join ' ') + ' >> "' + $log + '" 2>&1"'
   $psi.UseShellExecute = $false
   $psi.CreateNoWindow = $true
   # Not app\current: Blender and anything it starts (git, the build) would hold that folder open,

@@ -360,6 +360,25 @@ def do_restart():
         bpy.ops.wm.quit_blender()
 
 
+_crash_log = None
+
+
+def _enable_crash_log():
+    """Writes a Python stack of every thread to logs\\crash-python.log when Blender crashes, so a
+    crash during an update leaves a trace even when Blender's own crash file does not."""
+    global _crash_log
+    import faulthandler
+    try:
+        folder = os.path.join(E.home(), "logs")
+        os.makedirs(folder, exist_ok=True)
+        _crash_log = open(os.path.join(folder, "crash-python.log"), "a", encoding="utf-8")
+        _crash_log.write("\n==== {:s} pid {:d}\n".format(time.strftime("%Y-%m-%d %H:%M:%S"), os.getpid()))
+        _crash_log.flush()
+        faulthandler.enable(file=_crash_log, all_threads=True)
+    except (OSError, RuntimeError) as ex:
+        print("hr_update: no crash log:", ex)
+
+
 # ---------------------------------------------------------------------------
 # Start-up: health marker and what the helper did last
 
@@ -858,6 +877,7 @@ classes = (
 def register():
     if not ACTIVE:
         return
+    _enable_crash_log()
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.WindowManager.hr_update = bpy.props.PointerProperty(type=HR_UpdateProps)
