@@ -76,7 +76,7 @@ def compute_targets(context):
         if not (_inside(boxes[src], fx, fy) and _inside(boxes[dst], tx, ty)):
             continue
         links.append(layout.Link(src=src, dst=dst, out_offset=fy - boxes[src].top,
-                                 in_offset=ty - boxes[dst].top))
+                                 in_offset=ty - boxes[dst].top, socket=link.to_socket))
     if not links:
         return {}, "No links between the selected nodes"
 

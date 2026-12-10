@@ -7,9 +7,12 @@
 # - Only the given nodes take part; the most downstream ones (no link to another one) stay still.
 # - For each node, the node feeding its topmost linked input (for a multi-input socket such as
 #   Join Geometry: the topmost link) sits level with it, so that link is straight.
-# - The nodes feeding its other inputs stack directly below that one, in the order of the links
-#   on the socket side (top to bottom).
-# - All nodes feeding a node have their right edge a fixed GAP_COLUMN left of it.
+# - The nodes feeding its other inputs (side inputs) get their own column right next to it (right
+#   edges GAP_COLUMN left of it), each level with its socket, stacked below the one above (in
+#   socket order, top to bottom) when they would overlap, and always below the top link.
+# - The top input's node sits left of that side column (GAP_COLUMN further), or GAP_COLUMN left of
+#   the node when there are no side inputs. All links of a multi-input top socket stack there.
+#   (Side column: Magnus 2026-12-10, so it is clear which node an input belongs to.)
 # - This repeats back through the whole tree. A node fed into two nodes belongs to the one nearest
 #   the output; its other link stays curved.
 # - Nothing overlaps: a node whose spot is taken (by a placed node or a node that stays) moves
@@ -43,6 +46,7 @@ class Link:
     dst: object
     out_offset: float  # Link start y minus src.top.
     in_offset: float  # Link end y minus dst.top (the drawn end, so multi-input order is in it).
+    socket: object = None  # Input socket on dst; links sharing one are a multi-input group.
 
 
 def solve(boxes, links, gap_y=GAP_Y, gap_x=GAP_X, gap_column=GAP_COLUMN):
@@ -103,21 +107,43 @@ def solve(boxes, links, gap_y=GAP_Y, gap_x=GAP_X, gap_column=GAP_COLUMN):
 
     def place(key):
         x, top = spots[key]
-        first = None
+        if not children[key]:
+            return
+        top_link = children[key][0]
+        # A multi-input socket on top (Join Geometry) keeps all its links together in one column.
+        same = [l for l in children[key] if top_link.socket is not None and
+                l.socket == top_link.socket] or [top_link]
+        side_links = [l for l in children[key] if l not in same]
+        # Side inputs: their own column right next to the node, each level with its socket,
+        # stacked below the one above when they would overlap. They stay below the top link, so
+        # it never runs over them.
+        side_width = max((boxes[l.src].width for l in side_links), default=0)
+        ceiling = top + min(l.in_offset for l in same) - gap_y / 2
+        right = x - gap_column
+        stack(side_links, right, top, ceiling)
+        # Top input: level with its socket, left of the side column; the rest of a multi-input
+        # group stacks below it.
+        if side_links:
+            right -= side_width + gap_column
+        stack(same, right, top, None)
+        # The main chain first, so side branches make room for it and not the other way round.
+        for l in same + side_links:
+            place(l.src)
+
+    def stack(group, right, top, ceiling):
         prev = None
-        for l in children[key]:
+        for l in group:
             child = l.src
             box = boxes[child]
-            cx = x - gap_column - box.width
-            if first is None:
-                want = top + l.in_offset - l.out_offset
-            else:
+            cx = right - box.width
+            want = top + l.in_offset - l.out_offset
+            if ceiling is not None:
+                want -= max(0.0, box.span(want)[1] - ceiling)
+            if prev is not None:
                 p_lo = boxes[prev].span(spots[prev][1])[0]
-                want = p_lo - gap_y - (box.span(box.top)[1] - box.top)
+                want = min(want, p_lo - gap_y - (box.span(box.top)[1] - box.top))
             spots[child] = (round(cx), round(free_top(child, cx, want)))
-            first = first or child
             prev = child
-            place(child)
 
     for root in roots:
         place(root)

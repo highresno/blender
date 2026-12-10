@@ -11,10 +11,14 @@ nodes; nothing else ever moves. With one node selected, the nodes feeding it dir
 (it stays still). Rule, agreed with Magnus 2026-12-10:
 - The most downstream selected nodes (no link to another selected node) stay still.
 - For each node, the node feeding its topmost linked input sits level with it, so that link is
-  straight. For a multi-input socket (Join Geometry) the topmost link counts.
-- The nodes feeding its other inputs stack directly below that one (Y Spacing, 20 px), in socket order
-  top to bottom (multi-input links in their drawn order), so links do not cross.
-- Every node feeding a node gets its right edge a fixed X Spacing (40 px) left of it.
+  straight.
+- The nodes feeding its other inputs (side inputs) get their own column right next to it, each
+  level with its socket; when they would overlap they stack (Y Spacing) in socket order, top to
+  bottom. They always stay below the top link, so it never runs over them. Magnus chose this
+  (2026-12-10) so it is clear which node an input belongs to; the tree gets wider.
+- The top input's node sits left of that side column (or right next to the node when there are
+  no side inputs), X Spacing between columns. A multi-input top socket (Join Geometry) keeps all
+  its links together in that column, stacked in their drawn order.
 - This repeats through the whole selected tree. A node feeding two nodes belongs to the one
   nearest the output; its other link stays curved.
 - Nothing overlaps: a node whose spot is taken (by a placed node or an unselected node) moves down
@@ -47,6 +51,8 @@ editor straightens links".
 
 ## Debug
 - Runs: Shift+E in a node editor with nodes selected; "Straighten Links" in the Node menu.
+- Known weak spot: curved links from a stacked multi-input group (Join Geometry) can run over
+  the side column below them.
 - Wrong layout: the rule is all in `layout.solve()` (no bpy), so a case can be rebuilt with
   `Box`/`Link` values and run with plain `python3`.
 - Wrong positions: compare `link.hr_from_location`/`hr_to_location` with what is drawn; the getter
