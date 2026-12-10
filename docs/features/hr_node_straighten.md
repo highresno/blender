@@ -28,10 +28,12 @@ still), glide there (Glide Time, 0 = instant), are one undo step, and never touc
 - Nothing overlaps: a node whose spot is taken (by a placed node or an unselected node) moves down
   past it. Links pointing backwards (right to left) and links to unselected nodes are ignored.
 
-**Straighten Links** (`straight.py`, the first version of Shift+E): moves nodes only up or down,
-as little as possible. Keeps the most downstream node still, straightens the most important links
-first (forward links, top input sockets, links that are almost straight), and slides a node to
-the nearest free spot when its straight spot is taken.
+**Straighten Links** (`straight.py`, Magnus 2026-12-10): every selected link straight, always,
+worked upstream from the right. The most downstream selected nodes stay still; each node upstream
+moves up or down to be level with the input it feeds. When that spot collides with another node
+it moves left (never up or down) until it is free, so the tree can get wide and links can run
+long. A node feeding two nodes is level with the one nearest the output (first reached from the
+right); its other link stays as it falls.
 
 **Space Horizontally / Space Vertically** (`spacing.py`): selected nodes that overlap on X form a
 column. Horizontally: X Spacing between neighbouring columns, the right column stays, each column
