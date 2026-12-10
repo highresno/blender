@@ -37,7 +37,6 @@
 
 #include "ED_node.hh"
 
-#include "HR_scene_tag.hh" /* fork: hr_naming */
 #include "UI_interface_icons.hh"
 #include "UI_view2d.hh"
 
@@ -1826,15 +1825,14 @@ static void text_clip_middle(const uiFontStyle *fstyle, Button *but, const rcti 
   char new_drawstr[UI_MAX_DRAW_STR];
   STRNCPY(new_drawstr, but->drawstr.c_str());
   const size_t new_drawstr_maxncpy = sizeof(new_drawstr);
-  /* fork: hr_naming */
-  but->strwidth = hr_naming::text_clip_middle_ex(fstyle,
-                                                 new_drawstr,
-                                                 okwidth,
-                                                 minwidth,
-                                                 new_drawstr_maxncpy,
-                                                 '\0',
-                                                 clip_right_if_tight,
-                                                 shorten_template_variables);
+  but->strwidth = text_clip_middle_ex(fstyle,
+                                      new_drawstr,
+                                      okwidth,
+                                      minwidth,
+                                      new_drawstr_maxncpy,
+                                      '\0',
+                                      clip_right_if_tight,
+                                      shorten_template_variables);
   but->drawstr = new_drawstr;
 }
 
@@ -2793,16 +2791,15 @@ static void widget_draw_text(const uiFontStyle *fstyle,
     if (drawlen > 0) {
       FontStyleDrawParams params{};
       params.align = align;
-      /* fork: hr_naming */
-      hr_naming::fontstyle_draw_ex(fstyle,
-                                   rect,
-                                   drawstr + but->ofs,
-                                   drawlen,
-                                   wcol->text,
-                                   &params,
-                                   &font_xofs,
-                                   &font_yofs,
-                                   nullptr);
+      fontstyle_draw_ex(fstyle,
+                        rect,
+                        drawstr + but->ofs,
+                        drawlen,
+                        wcol->text,
+                        &params,
+                        &font_xofs,
+                        &font_yofs,
+                        nullptr);
 
       if (but->menu_key != '\0') {
         const char *drawstr_ofs = drawstr + but->ofs;
@@ -6600,16 +6597,14 @@ void draw_menu_item(const uiFontStyle *fstyle,
 
     STRNCPY_UTF8(drawstr, name);
     if (drawstr[0]) {
-      /* fork: hr_naming */
-      hr_naming::text_clip_middle_ex(fstyle, drawstr, okwidth, minwidth, drawstr_maxncpy, '\0');
+      text_clip_middle_ex(fstyle, drawstr, okwidth, minwidth, drawstr_maxncpy, '\0');
     }
 
     int xofs = 0, yofs = 0;
     ResultBLF info;
     FontStyleDrawParams params{};
     params.align = UI_STYLE_TEXT_LEFT;
-    /* fork: hr_naming */
-    hr_naming::fontstyle_draw_ex(
+    fontstyle_draw_ex(
         fstyle, rect, drawstr, sizeof(drawstr), wt->wcol.text, &params, &xofs, &yofs, &info);
     if (r_xmax != nullptr) {
       *r_xmax = xofs + info.width;

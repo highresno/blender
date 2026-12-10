@@ -76,7 +76,6 @@
 
 #include "MEM_guardedalloc.h"
 
-#include "HR_scene_tag.hh" /* fork: hr_naming */
 #include "UI_interface.hh"
 #include "UI_resources.hh"
 
@@ -1374,8 +1373,6 @@ static void draw_selected_name(const Main &bmain,
   BLI_assert(BLI_string_len_array(info_array, i) < sizeof(info));
 
   BLI_string_join_array(info, sizeof(info), info_array, i);
-  /* fork: hr_naming */
-  hr_naming::strip_scene_tags_in_text(info);
 
   *yoffset -= VIEW3D_OVERLAY_LINEHEIGHT;
   BLF_draw_default(xoffset, *yoffset, 0.0f, info, sizeof(info));

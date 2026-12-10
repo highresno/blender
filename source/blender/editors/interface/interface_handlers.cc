@@ -63,7 +63,6 @@
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 
-#include "HR_scene_tag.hh" /* fork: hr_naming */
 #include "UI_abstract_view.hh"
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
@@ -3882,9 +3881,6 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
     text_edit.is_str_dynamic = true;
     text_edit.edit_string = button_string_get_dynamic(but, &text_edit.max_string_size);
   }
-
-  /* fork: hr_naming */
-  hr_naming::strip_scene_tag_inplace(text_edit.edit_string);
 
   if (button_is_float(but) && !button_is_unit(but) &&
       !button_anim_expression_get(but, nullptr, 0) && !no_zero_strip)

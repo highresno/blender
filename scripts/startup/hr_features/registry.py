@@ -19,7 +19,7 @@ FEATURES = (
     Feature("hr_update", "Updates", False, "hr_update",
             "Round update button in the top bar, local build, rollback."),
     Feature("hr_naming", "Duplicate Names", True, "hr_naming",
-            "Copies are named Name_01, Name_02; scene tags Name_01@Scene."),
+            "Copies are named Name_01, Name_02 instead of Name.001."),
     Feature("hr_node_straighten", "Straighten Links", True, "hr_node_straighten",
             "Shift+E lines up the selected nodes so links run straight."),
     Feature("hr_node_preview", "Preview Active", True, "hr_node_preview",

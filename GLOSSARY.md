@@ -26,8 +26,6 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Stable / Experimental | `E.STABLE` / `E.EXPERIMENTAL` (channel) | `scripts/startup/hr_update/engine.py` | Branches `main` / `experimental`. |
 | Blender Brew <version> | `BLENDER_HR_APP_NAME` | `scripts/fork/hr.ps1` | App name. Old: BlenderM, Blender HR. |
 | Duplicate Names | `hr_naming` | `scripts/startup/hr_naming/` | `Name_01` instead of `Name.001`. |
-| Scene tag | tag (`@`) | `scripts/startup/hr_naming/rules.py` | `Name_01@Scene` on data in one scene. Drawn as `Name_01` + small grey `Scene` (`HR_scene_tag.hh`). |
-| Scene Names (switch) | `hr_scene_names` (Scene property, custom prop on every scene) | `scripts/startup/hr_naming/__init__.py` | Per file, Properties › Scene. Old: "Scene Tags" setting in Preferences. |
 | Straighten Links | `hr_node_straighten` | `scripts/startup/hr_node_straighten/` | Shift+E in the node editor. |
 | Preview Active | `hr_node_preview` | `scripts/startup/hr_node_preview/` | Alt+V; helper nodes carry `hr_preview`. |
 | Node Previews | `hr_node_thumbnails` | `scripts/startup/hr_node_thumbnails/` | Alt+H; picture (Shader) or value text (Geometry Nodes) above every node. Not the same as Preview Active. |

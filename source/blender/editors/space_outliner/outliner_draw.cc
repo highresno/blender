@@ -74,7 +74,6 @@
 #include "GPU_immediate.hh"
 #include "GPU_state.hh"
 
-#include "HR_scene_tag.hh" /* fork: hr_naming */
 #include "UI_interface.hh"
 #include "UI_interface_icons.hh"
 #include "UI_resources.hh"
@@ -3345,13 +3344,10 @@ static void outliner_draw_tree_element(ui::Block *block,
         text_color[3] = 255;
       }
       text_color[3] *= alpha_fac;
-      /* fork: hr_naming */
-      hr_naming::fontstyle_draw_simple(
-          fstyle, startx + offsx, *starty + 5 * ufac, te->name, text_color);
+      ui::fontstyle_draw_simple(fstyle, startx + offsx, *starty + 5 * ufac, te->name, text_color);
     }
 
-    /* fork: hr_naming */
-    offsx += int(UI_UNIT_X + hr_naming::fontstyle_string_width(fstyle, te->name));
+    offsx += int(UI_UNIT_X + ui::fontstyle_string_width(fstyle, te->name));
 
     /* Closed item, we draw the icons, not when it's a scene, or master-server list though. */
     if (!TSELEM_OPEN(tselem, space_outliner)) {
