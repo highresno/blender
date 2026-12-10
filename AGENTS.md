@@ -28,7 +28,8 @@ so each feature can be found, debugged, switched off and removed on its own. Nam
   off, he sets `BLENDER_HR_FEATURES_OFF=all`.
 
 ## Checks
-- `python3 scripts/fork/check_features.py` (also the Stop hook): registry, docs, markers.
+- `python3 scripts/fork/check_features.py` (also the Stop hook): registry, docs, markers (valid
+  ids, named in the right doc), and no upstream file changed by our commits without a marker.
 - `python3 -m py_compile <changed .py files>`. Never build Blender here (FORK.md).
 
 ## Decisions

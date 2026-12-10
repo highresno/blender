@@ -45,7 +45,8 @@ upstream `main` or single commits unless he names one.
      Leave those spots on his version until he answers.
    - Everything else: take upstream's version.
 5. Quick check only (never build in the cloud): `python3 -m py_compile` on our Python files and
-   any conflicted Python file. Magnus's PC builds it through the update button; a failing build
+   any conflicted Python file, and `python3 scripts/fork/check_features.py` (a sync commit must
+   keep "from the official release" in its subject, or the check takes upstream's changes for ours). Magnus's PC builds it through the update button; a failing build
    comes back as a GitHub issue.
 6. Append an entry to the log below and update "Currently synced to", in the same commit or the
    one right after. Push to `experimental`. Into `main` only when he says so.

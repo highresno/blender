@@ -35,12 +35,60 @@ def read(rel):
         return None
 
 
+MARKER = re.compile(r"(?:#|\*) fork:\s*(?:end\s+)?([A-Za-z0-9_]*)")
+# Commits that bring in an upstream release (UPSTREAM.md › How to sync) have this in their subject.
+SYNC_SUBJECT = "from the official release"
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def is_own(path):
+    return path in OWN_FILES or path.startswith(OWN_PREFIXES)
+
+
 def marker_files():
-    out = subprocess.run(
-        ["git", "grep", "-l", "-E", r"(# fork:|/\* fork)", "--", "."],
-        cwd=ROOT, capture_output=True, text=True).stdout
-    return [p for p in out.splitlines()
-            if p not in OWN_FILES and not p.startswith(OWN_PREFIXES)]
+    out = git("grep", "-l", "-E", r"(# fork:|\* fork:)", "--", ".")
+    return [p for p in out.splitlines() if not is_own(p)]
+
+
+def touched_upstream_files():
+    """Files outside our own folders that one of our commits added, changed or deleted.
+
+    Our commits are every commit except the root and the release syncs (SYNC_SUBJECT), so this
+    stays right after upstream syncs without needing the upstream tags. Returns None when the
+    history is not available (shallow clone)."""
+    if git("rev-parse", "--is-shallow-repository").strip() == "true":
+        return None
+    out = git("log", "--no-merges", "--name-only", "--format=%x01%P%x02%s", "HEAD")
+    files = set()
+    for commit in out.split("\x01")[1:]:
+        head, _, names = commit.partition("\n")
+        parents, _, subject = head.partition("\x02")
+        if not parents.strip() or SYNC_SUBJECT in subject:
+            continue
+        files.update(n for n in names.splitlines() if n and not is_own(n))
+    return files
+
+
+def release_commits():
+    """The root commit and the upstream release syncs."""
+    out = git("log", "--format=%H %P%x02%s", "HEAD")
+    return [line.split(" ", 1)[0] for line in out.splitlines()
+            if SYNC_SUBJECT in line.partition("\x02")[2] or not line.split("\x02")[0].split()[1:]]
+
+
+def back_to_upstream(path):
+    """True if the file is the same as in a release commit (a removed feature restored it)."""
+    head = git("rev-parse", "HEAD:" + path).strip()
+    return any(git("rev-parse", "{}:{}".format(c, path)).strip() == head for c in release_commits())
+
+
+def commits_touching(path):
+    release = set(release_commits())
+    out = git("log", "--format=%H %h", "--", path).split("\n")
+    return [line.split()[1] for line in out if line and line.split()[0] not in release][:3]
 
 
 def check():
@@ -77,10 +125,39 @@ def check():
         if not stem.startswith("_") and stem not in ids:
             problems.append("docs/features/{}: no feature with this id in registry.py".format(name))
 
+    # Every marker in an upstream file names a registered feature, and that feature's doc names
+    # the file.
+    marked = marker_files()
+    for path in marked:
+        text = read(path) or ""
+        used = set()
+        for n, line in enumerate(text.splitlines(), 1):
+            for m in MARKER.finditer(line):
+                if m.group(1) not in ids:
+                    problems.append("{}:{}: marker must be 'fork: <id>' with an id from "
+                                    "registry.py, found 'fork: {}'".format(path, n, m.group(1)))
+                else:
+                    used.add(m.group(1))
+        for fid in sorted(used):
+            if fid in docs and path not in docs[fid]:
+                problems.append("{}: has 'fork: {}' markers but {} does not name it under "
+                                "Files".format(path, fid, reg.doc_path(fid)))
+
+    # Every upstream file our commits changed carries a marker (or was deleted and is documented).
+    touched = touched_upstream_files()
+    if touched is None:
+        problems.append("shallow clone: cannot check for unmarked upstream edits "
+                        "(git fetch --unshallow)")
+        touched = set()
     all_docs = "\n".join(docs.values())
-    for path in marker_files():
-        if path not in all_docs:
-            problems.append("{}: has fork markers but no feature doc names it under Files".format(path))
+    marked = set(marked)
+    for path in sorted(touched - marked):
+        if not os.path.exists(os.path.join(ROOT, path)):
+            if path not in all_docs:
+                problems.append("{}: deleted by our commits but no feature doc names it".format(path))
+        elif not back_to_upstream(path):
+            problems.append("{}: changed by our commits ({}) but has no 'fork: <id>' marker".format(
+                path, ", ".join(commits_touching(path))))
 
     for rel in ("UPSTREAM.md", "GLOSSARY.md"):
         text = read(rel) or ""

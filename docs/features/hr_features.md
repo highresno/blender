@@ -37,6 +37,13 @@ time. See docs/decisions/0001-features-are-registered.md.
   unknown id.
 - Errors inside timers and handlers only show if the feature calls
   `hr_features.report_error("<id>")` in its `except` block.
+- `check_features.py` checks, besides registry and docs: every `fork:` marker in an upstream file
+  names a registered id and that feature's doc names the file; and every file outside our own
+  folders that one of our commits changed has a marker. "Our commits" are all but the root and
+  the release syncs (subject contains "from the official release", UPSTREAM.md › How to sync), so
+  keep that subject on sync commits. Known weak spot: an upstream file a removed feature put back
+  by hand (not exactly as in a release commit) is still reported; a shallow clone cannot be
+  checked (`git fetch --unshallow`).
 
 ## On sync
 Check that Preferences still has the `addons` context and `WindowManager.clipboard`.
