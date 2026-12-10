@@ -7,12 +7,12 @@
   text)
 
 ## What
-Alt+H (or the picture button in the node editor header, next to the eye of Preview Active) turns
-Node Previews on or off, separately in the Geometry Nodes and the Shader editor. It is always off
-at start and after opening a file. While on, every node shows its result above it:
+Alt+H (or the "Node Previews" checkbox in the node editor's Overlays popover, under Preview
+Active) turns Node Previews on or off, separately in the Geometry Nodes and the Shader editor. It is always off
+at start and after opening a file, and hidden while the editor's overlays are off. While on, every node shows its result above it:
 - Shader: Blender's own shader node previews (the experimental preference "Shader Node Previews"
-  is switched on while in use) on every node. A second button, shown only while on, switches the
-  previews between Flat and 3D (Blender's Overlay › Preview Shape; 3D uses the material's preview
+  is switched on while in use) on every node. Flat or 3D is Blender's own Flat | 3D row right under the checkbox
+  in Overlays (Overlay › Preview Shape; 3D uses the material's preview
   shape, a sphere unless changed in Material › Preview). The material is not changed.
 - Geometry Nodes: one line of text above every node: a value ("3.5", "(1.0, 0.0, 2.0)"), a field
   ("Field of Position") or a short geometry summary ("Mesh: 482 verts, 960 faces",
@@ -23,10 +23,11 @@ at start and after opening a file. While on, every node shows its result above i
 ## Why
 Magnus wants to see the whole chain at a glance, not only the active node (that is Preview
 Active). Decided in a grill session on 2026-12-09: per editor, off by default, Alt+H, all nodes,
-one-line geometry summary, Flat/3D button using Blender's own setting.
+one-line geometry summary, Flat/3D using Blender's own setting. 2026-12-10: the header buttons
+moved into the Overlays popover, and overlays off hides the previews.
 
 ## Files
-- Python: `scripts/startup/hr_node_thumbnails/__init__.py` (operators, header buttons, timer,
+- Python: `scripts/startup/hr_node_thumbnails/__init__.py` (operator, Overlays checkbox, timer,
   node editor draw handler, handlers, keymap).
 - Upstream edits: none.
 - Settings and data:
@@ -38,14 +39,16 @@ one-line geometry summary, Flat/3D button using Blender's own setting.
     preference is switched back off and the file deleted. The preference is in the channel's own
     settings folder.
   - The node editor's Overlay › Previews is switched on if it was off (not switched back).
-- Touches other features: reads `NodeSocket.hr_inspect_value()` (C++ of `hr_node_preview`) and
+- Touches other features: draws its checkbox through the Overlays hook of `hr_node_preview`
+  (`scripts/startup/bl_ui/space_node.py`, `NODE_PT_overlay.hr_draw_funcs`); reads `NodeSocket.hr_inspect_value()` (C++ of `hr_node_preview`) and
   skips its helper nodes (`hr_preview`).
 
 ## Commits
 `git log --grep "Feature: hr_node_thumbnails"`.
 
 ## Debug
-- Runs: the picture button in the Geometry Nodes / Shader editor header; Alt+H.
+- Runs: Overlays › Node Previews in the Geometry Nodes / Shader editor; Alt+H. Hidden while
+  that editor's overlays are off.
 - Errors: Brew Features › Copy Report (timer, draw handler and handlers report there).
 - Shader pictures missing: check Preferences › Experimental › Shader Node Previews is on while
   Node Previews is on, the editor's Overlays are on, and the render engine is EEVEE or Cycles

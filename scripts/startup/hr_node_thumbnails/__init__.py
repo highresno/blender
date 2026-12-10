@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Node Previews (Alt+H in the Geometry Nodes and Shader editors, picture button in the
-# header, next to the eye of Preview Active). Shows each node's result above it. Shader: Blender's
-# own (experimental) shader node previews on every node, with a Flat/3D button. Geometry Nodes:
-# one line of text above every node (a value, a field, or "Mesh: 482 verts, 960 faces"), read with
+# fork: Node Previews (Alt+H in the Geometry Nodes and Shader editors, checkbox in Overlays,
+# just above Blender's own Previews and Flat | 3D). Shows each node's result above it. Shader:
+# Blender's own (experimental) shader node previews on every node. Geometry Nodes: one line of
+# text above every node (a value, a field, or "Mesh: 482 verts, 960 faces"), read with
 # NodeSocket.hr_inspect_value() (fork C++ of hr_node_preview). Off at start, per editor type, never
 # saved in files. See docs/features/hr_node_thumbnails.md.
 
@@ -251,6 +251,8 @@ def _draw_geometry_texts():
     space = context.space_data
     if not _on[GEOMETRY] or space is None or space.tree_type != GEOMETRY:
         return
+    if not space.overlay.show_overlays:
+        return  # Overlays off hides the text; it comes back with the overlays.
     tree = space.edit_tree
     region = context.region
     if tree is None or region is None:
@@ -320,32 +322,21 @@ Nothing in the node tree changes"""
         return {'FINISHED'}
 
 
-class NODE_OT_hr_node_preview_shape(Operator):
-    """Switch the shader node previews between flat and 3D (the material's preview shape, \
-a sphere unless changed in Material › Preview)"""
-    bl_idname = "node.hr_node_preview_shape"
-    bl_label = "Flat / 3D Previews"
-
-    @classmethod
-    def poll(cls, context):
-        return _editor_poll(context) and context.space_data.tree_type == SHADER
-
-    def execute(self, context):
-        overlay = context.space_data.overlay
-        overlay.preview_shape = 'FLAT' if overlay.preview_shape == '3D' else '3D'
-        return {'FINISHED'}
-
-
-def draw_header(self, context):
+def draw_overlay(_panel, context, col):
+    """Checkbox in the node editor's Overlays popover (hook of hr_node_preview in
+    bl_ui/space_node.py). In Shader it sits just above Blender's own Previews and Flat | 3D."""
     if not _editor_poll(context):
         return
-    space = context.space_data
-    on = _on[space.tree_type]
-    row = self.layout.row(align=True)
-    row.operator(NODE_OT_hr_node_previews.bl_idname, text="", icon='IMAGE_DATA', depress=on)
-    if on and space.tree_type == SHADER:
-        icon = 'SPHERE' if space.overlay.preview_shape == '3D' else 'MESH_PLANE'
-        row.operator(NODE_OT_hr_node_preview_shape.bl_idname, text="", icon=icon)
+    on = _on[context.space_data.tree_type]
+    col.operator(NODE_OT_hr_node_previews.bl_idname, text="Node Previews",
+                 icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT', emboss=False)
+
+
+def _overlay_funcs():
+    cls = bpy.types.NODE_PT_overlay
+    if not hasattr(cls, "hr_draw_funcs"):
+        cls.hr_draw_funcs = []
+    return cls.hr_draw_funcs
 
 
 # -----------------------------------------------------------------------------
@@ -379,7 +370,6 @@ _handlers = (
 
 classes = (
     NODE_OT_hr_node_previews,
-    NODE_OT_hr_node_preview_shape,
 )
 
 addon_keymaps = []
@@ -389,7 +379,7 @@ def _register():
     global _draw_handle
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.NODE_HT_header.append(draw_header)
+    _overlay_funcs().append(draw_overlay)
     for name, fn in _handlers:
         getattr(bpy.app.handlers, name).append(fn)
     _draw_handle = bpy.types.SpaceNodeEditor.draw_handler_add(
@@ -416,7 +406,8 @@ def _unregister():
         handlers = getattr(bpy.app.handlers, name)
         if fn in handlers:
             handlers.remove(fn)
-    bpy.types.NODE_HT_header.remove(draw_header)
+    if draw_overlay in _overlay_funcs():
+        _overlay_funcs().remove(draw_overlay)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
 
