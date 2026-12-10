@@ -6,11 +6,18 @@
 - Depends on: nothing. Every switchable feature depends on it.
 
 ## What
-Preferences › Add-ons › Brew Features lists every feature with its state (On, Off, Off for this
-session, Failed to start, Always on). A checkbox turns a feature on or off at once and is
-remembered. A feature that raises an error while starting is switched off for the session and
-shows "Failed to start"; the copy button next to it, and "Copy Report" below, copy the Blender
-version, commit, every feature's state, its doc path and the error, to paste to the AI.
+Brew Features sits at the top of Preferences › Add-ons, above Blender's add-on list. Each
+feature is a collapsed row: arrow, switch (or a lock for always-on features), name and state (On,
+Off, Off for this session, Failed to start, Always on). Expanded, a row shows one line on what the
+feature does, its settings (only while it is on) and Copy Report. The switch turns the whole
+feature on or off at once and is remembered. A feature that raises an error while starting is
+switched off for the session and shows "Failed to start" and the last error line. Copy Report
+(per feature, or "Copy Report for All" below the list) copies the Blender version, commit, every
+feature's state, its doc path and the error, to paste to the AI.
+
+Settings that a feature would otherwise put in Preferences live in its row (`draw_settings`);
+controls used while working (Overlays checkboxes, menus, keys, the update button) stay where they
+are used (docs/decisions/0003-settings-in-brew-features.md).
 
 Start with features off without opening Blender: set `BLENDER_HR_FEATURES_OFF` to `all` or to a
 comma-separated list of ids (e.g. `hr_naming,hr_node_preview`). It is not saved.
@@ -21,7 +28,8 @@ feature can still change anything in Blender. The AI should be able to work on o
 time. See docs/decisions/0001-features-are-registered.md.
 
 ## Files
-- Python: `scripts/startup/hr_features/` (`__init__.py` gate, settings, panel, report;
+- Python: `scripts/startup/hr_features/` (`__init__.py` gate, settings, the list drawn by
+  prepending to `USERPREF_PT_addons`, report;
   `registry.py` the list of features, without bpy).
 - Check: `scripts/fork/check_features.py` (run by the Stop hook in `.claude/settings.json`).
 - Touches other features: the last lines of each switchable feature's `__init__.py` (`register,

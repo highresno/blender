@@ -14,7 +14,8 @@ What Magnus wants from it: the intent to protect when something changes.
 ## Files
 - Python: new files of this feature.
 - Upstream edits: every upstream file with a `fork: <id>` marker, and what the marker does there.
-- Settings and data: what is stored where (config JSON, .blend, nothing).
+- Settings and data: what is stored where (config JSON, .blend, nothing). Settings show in the
+  feature's Brew Features row (`gate(..., draw_settings=...)`), never in a Preferences panel.
 - Touches other features: lines in another feature's files, marked `fork: <id>`.
 
 ## Commits
@@ -24,7 +25,7 @@ What Magnus wants from it: the intent to protect when something changes.
 - How to see that it runs (Brew Features status, a menu entry, a key).
 - Where errors show up (Brew Features › Copy Report, the console).
 - Known weak spots and how to tell them apart.
-- With the switch off, what is still active (C++ that stays compiled in).
+- Switch off: what is still active (C++ that stays compiled in; it must do nothing on its own).
 
 ## On sync
 What to check or redo when upstream changes the area (see UPSTREAM.md for the procedure).

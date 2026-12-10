@@ -57,7 +57,7 @@ moved into the Overlays popover, and overlays off hides the previews.
   modifier in the editor's context, or the node is not used). Text can overlap Blender's own
   warning/timing boxes above nodes.
 - Large shader trees get slower while on (every node renders a preview).
-- With the switch off: nothing of it runs (no C++ of its own).
+- Switch off: nothing of it runs (no C++ of its own).
 
 ## On sync
 Check that `preferences.experimental.use_shader_node_previews`, `Node.show_preview`,

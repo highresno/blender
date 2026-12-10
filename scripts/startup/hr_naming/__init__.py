@@ -4,7 +4,7 @@
 # follows its object's name. Scene tags: what is in one scene is named "Stol_01@Bad", so full
 # scene copies need no numbers; this build draws it as "Stol_01" plus a small grey "Bad"
 # (C++, HR_scene_tag.hh). Scene names are a switch per file (Properties › Scene).
-# Settings: Preferences › Editing › Duplicate Names. Doc: docs/features/hr_naming.md.
+# Settings: Preferences › Add-ons › Brew Features › Duplicate Names. Doc: docs/features/hr_naming.md.
 # See UPSTREAM.md › Local changes › Duplicate names.
 
 import json
@@ -867,41 +867,33 @@ class SCENE_PT_hr_scene_names(Panel):
         col.label(text="Turning this off removes the scene names.")
 
 
-class USERPREF_PT_hr_naming(Panel):
-    bl_space_type = 'PREFERENCES'
-    bl_region_type = 'WINDOW'
-    bl_context = "editing"
-    bl_label = "Duplicate Names"
-
-    def draw_header(self, context):
-        self.layout.prop(context.window_manager.hr_naming, "enabled", text="")
-
-    def draw(self, context):
-        p = context.window_manager.hr_naming
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False
-        col = layout.column()
-        col.active = p.enabled
-        col.prop(p, "delimiter")
-        col.prop(p, "digits")
-        example = rules.Parser(SETTINGS["delimiter"])
-        w = 2 if SETTINGS["digits"] == "AUTO" else int(SETTINGS["digits"])
-        row = col.row()
-        row.alignment = 'RIGHT'
-        row.label(text="Example: {}, {}".format(example.build("Chair", 1, w),
-                                                 example.build("Chair", 2, w)))
-        col.separator()
-        col.prop(p, "data_follows_object")
-        col.separator()
-        col.prop(p, "older_files")
-        col.separator()
-        sub = col.column(heading="Number")
-        sub.prop(p, "objects")
-        sub.prop(p, "collections")
-        sub.prop(p, "data")
-        sub.prop(p, "materials")
-        sub.prop(p, "other")
+def _draw_settings(layout, context):
+    # Drawn in this feature's row in Brew Features (Preferences › Add-ons).
+    p = context.window_manager.hr_naming
+    layout.use_property_split = True
+    layout.use_property_decorate = False
+    layout.prop(p, "enabled")
+    col = layout.column()
+    col.active = p.enabled
+    col.prop(p, "delimiter")
+    col.prop(p, "digits")
+    example = rules.Parser(SETTINGS["delimiter"])
+    w = 2 if SETTINGS["digits"] == "AUTO" else int(SETTINGS["digits"])
+    row = col.row()
+    row.alignment = 'RIGHT'
+    row.label(text="Example: {}, {}".format(example.build("Chair", 1, w),
+                                             example.build("Chair", 2, w)))
+    col.separator()
+    col.prop(p, "data_follows_object")
+    col.separator()
+    col.prop(p, "older_files")
+    col.separator()
+    sub = col.column(heading="Number")
+    sub.prop(p, "objects")
+    sub.prop(p, "collections")
+    sub.prop(p, "data")
+    sub.prop(p, "materials")
+    sub.prop(p, "other")
 
 
 def draw_menu(self, context):
@@ -913,8 +905,7 @@ MENUS = ("OUTLINER_MT_object", "OUTLINER_MT_collection", "OUTLINER_MT_context_me
          "OUTLINER_MT_id_data")
 
 classes = (HR_NamingProps, HR_NAMING_OT_renumber, HR_NAMING_OT_tag_all,
-           HR_NAMING_OT_ask_scene_names, HR_NAMING_OT_keep_names, SCENE_PT_hr_scene_names,
-           USERPREF_PT_hr_naming)
+           HR_NAMING_OT_ask_scene_names, HR_NAMING_OT_keep_names, SCENE_PT_hr_scene_names)
 
 HANDLERS = (
     ("load_post", _on_load),
@@ -970,4 +961,5 @@ def _unregister():
 # fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
 import hr_features  # noqa: E402
 
-register, unregister = hr_features.gate("hr_naming", _register, _unregister)
+register, unregister = hr_features.gate("hr_naming", _register, _unregister,
+                                        draw_settings=_draw_settings)

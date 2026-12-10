@@ -16,6 +16,12 @@ STARTUP = os.path.join(ROOT, "scripts", "startup")
 HEADINGS = ("## What", "## Why", "## Files", "## Commits", "## Debug", "## On sync", "## Remove")
 # Files of our own that may contain "fork:" without being upstream edits.
 OWN_PREFIXES = ("scripts/startup/hr_", "scripts/fork/", "docs/", ".claude/")
+# Features Magnus decided must always run (docs/decisions/0002). Any other feature needs a switch.
+ALWAYS_ON = {"fork_tooling", "hr_features", "hr_update"}
+# Settings live in the feature's Brew Features row (draw_settings), never in their own
+# Preferences panel (docs/decisions/0003).
+PREFS_UI = re.compile(r"bl_space_type\s*=\s*['\"]PREFERENCES['\"]|\bAddonPreferences\b"
+                      r"|\bUSERPREF_\w+\.(?:append|prepend)\(")
 OWN_FILES = {"FORK.md", "UPSTREAM.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", ".lfsconfig"}
 
 
@@ -106,6 +112,26 @@ def check():
         for h in HEADINGS:
             if not re.search("^" + re.escape(h) + r"\s*$", doc, re.M):
                 problems.append("{}: {} has no '{}' section".format(f.id, reg.doc_path(f.id), h))
+        if not f.switch and f.id not in ALWAYS_ON:
+            problems.append("{}: switch=False in registry.py; every feature must be switchable "
+                            "unless Magnus decides otherwise (docs/decisions/0002)".format(f.id))
+        if f.switch and not re.search(r"^- Switch off:", doc, re.M):
+            problems.append("{}: {} › Debug needs a '- Switch off:' line saying what stays "
+                            "active (C++) when the switch is off".format(f.id, reg.doc_path(f.id)))
+        if f.package and f.id != "hr_features":
+            pkg = os.path.join(STARTUP, f.package)
+            for dirpath, _dirs, files in os.walk(pkg):
+                for name in files:
+                    if not name.endswith(".py"):
+                        continue
+                    path = os.path.join(dirpath, name)
+                    with open(path, encoding="utf-8") as fh:
+                        for n, line in enumerate(fh, 1):
+                            if PREFS_UI.search(line):
+                                problems.append(
+                                    "{}:{}: settings go in the feature's Brew Features row "
+                                    "(gate(..., draw_settings=...)), not in Preferences".format(
+                                        os.path.relpath(path, ROOT), n))
         if f.package:
             init = read("scripts/startup/{}/__init__.py".format(f.package))
             if init is None:

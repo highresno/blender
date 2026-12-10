@@ -13,6 +13,13 @@ so each feature can be found, debugged, switched off and removed on its own. Nam
   `docs/features/_template.md`, a row in `UPSTREAM.md` › Local changes and in `GLOSSARY.md`, and
   `register, unregister = hr_features.gate("<id>", _register, _unregister)` at the end of its
   `__init__.py` (unless Magnus says it must always run).
+- Every feature has a switch in Brew Features (top of Preferences › Add-ons). Only Magnus can
+  make a feature always on (docs/decisions/0002). Off must mean fully off: all its Python is
+  unregistered, and its C++ parts do nothing on their own (say what stays under Debug ›
+  "Switch off:").
+- Settings go in the feature's Brew Features row: `gate(..., draw_settings=_draw_settings)`.
+  Never add a Preferences panel, `AddonPreferences` or append to `USERPREF_*`. Controls used while
+  working (Overlays, menus, keys) stay where they are used.
 - Every edit in an upstream file has a marker naming the feature: `# fork: <id>` or
   `/* fork: <id> */`. Keep C++ edits small and in as few files as possible.
 - Every commit body ends with `Feature: <id>` (before the Co-Authored-By lines).

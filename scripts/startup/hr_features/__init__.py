@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: hr_features. Brew Features: every feature of Magnus's Blender can be turned on and off
-# (Preferences › Add-ons › Brew Features) and shows whether it started. A feature package hands
-# its register/unregister to gate(); a feature that fails to start is switched off and its error
-# is shown and can be copied for the AI. See docs/features/hr_features.md.
+# (top of Preferences › Add-ons) and shows whether it started. Each feature is a collapsed row:
+# switch, name, state; expanded it shows what it does, its settings and Copy Report. A feature
+# package hands its register/unregister (and its settings drawing) to gate(); a feature that fails
+# to start is switched off and its error is shown and can be copied for the AI.
+# Features never add their own Preferences panels: settings go through draw_settings.
+# See docs/features/hr_features.md.
 #
 # Use in a feature package (last lines of its __init__.py):
 #     import hr_features
-#     register, unregister = hr_features.gate("hr_example", _register, _unregister)
+#     register, unregister = hr_features.gate("hr_example", _register, _unregister,
+#                                             draw_settings=_draw_settings)  # optional
+# draw_settings(layout, context) is only called while the feature runs.
 # In a timer or handler of the feature, record an error with hr_features.report_error("hr_example").
 
 import json
@@ -15,11 +20,12 @@ import traceback
 
 import bpy
 from bpy.props import BoolProperty, StringProperty
-from bpy.types import Operator, Panel, PropertyGroup
+from bpy.types import Operator, PropertyGroup
 
 from .registry import BY_ID, ENV_OFF, FEATURES, doc_path
 
 _GATES = {}  # id -> (register_fn, unregister_fn)
+_DRAW = {}  # id -> draw_settings(layout, context)
 _running = set()
 _errors = {}  # id -> traceback text (last error)
 _settings = None  # {"off": [ids]}; loaded on first use
@@ -82,11 +88,15 @@ def error(feature_id):
 # ---------------------------------------------------------------------------
 # Gate: start and stop features
 
-def gate(feature_id, register_fn, unregister_fn):
-    """Wrap a feature's register/unregister so it can be switched and its errors are caught."""
+def gate(feature_id, register_fn, unregister_fn, draw_settings=None):
+    """Wrap a feature's register/unregister so it can be switched and its errors are caught.
+
+    draw_settings(layout, context) draws the feature's settings in its Brew Features row."""
     if feature_id not in BY_ID:
         raise KeyError("Unknown feature '{}': add it to hr_features/registry.py".format(feature_id))
     _GATES[feature_id] = (register_fn, unregister_fn)
+    if draw_settings is not None:
+        _DRAW[feature_id] = draw_settings
 
     def register():
         _start(feature_id)
@@ -193,9 +203,15 @@ def _switch_prop(feature):
     return BoolProperty(name=feature.name, description=feature.summary, get=get, set=set_)
 
 
-HR_FeaturesProps = type("HR_FeaturesProps", (PropertyGroup,), {
-    "__annotations__": {f.id: _switch_prop(f) for f in FEATURES if f.switch},
-})
+def _shown(f):
+    return f.package is not None
+
+
+_props = {f.id: _switch_prop(f) for f in FEATURES if f.switch}
+# Expanded rows (not saved).
+_props.update({"show_" + f.id: BoolProperty(name="Show Details") for f in FEATURES if _shown(f)})
+_props["show_list"] = BoolProperty(name="Brew Features", default=True)
+HR_FeaturesProps = type("HR_FeaturesProps", (PropertyGroup,), {"__annotations__": _props})
 
 
 class HR_FEATURES_OT_copy_report(Operator):
@@ -212,45 +228,75 @@ class HR_FEATURES_OT_copy_report(Operator):
         return {'FINISHED'}
 
 
-class USERPREF_PT_hr_features(Panel):
-    bl_space_type = 'PREFERENCES'
-    bl_region_type = 'WINDOW'
-    bl_context = "addons"
-    bl_label = "Brew Features"
+def _draw_row(layout, context, props, feature):
+    box = layout.box()
+    row = box.row(align=True)
+    expanded = getattr(props, "show_" + feature.id)
+    row.prop(props, "show_" + feature.id, text="", emboss=False,
+             icon='DOWNARROW_HLT' if expanded else 'RIGHTARROW')
+    if feature.switch:
+        row.prop(props, feature.id)
+    else:
+        row.label(text=feature.name, icon='LOCKED')
+    text, icon = status(feature.id)
+    sub = row.row()
+    sub.alignment = 'RIGHT'
+    sub.label(text=text, icon=icon)
+    if not expanded:
+        return
+    col = box.column()
+    col.label(text=feature.summary)
+    draw = _DRAW.get(feature.id)
+    if draw is not None and feature.id in _running:
+        settings = col.column()
+        try:
+            draw(settings, context)
+        except Exception:
+            report_error(feature.id)
+    elif draw is not None:
+        col.label(text="Settings show while the feature is on.", icon='INFO')
+    if _errors.get(feature.id):
+        col.label(text=_errors[feature.id].strip().splitlines()[-1], icon='ERROR')
+    row = col.row()
+    row.alignment = 'RIGHT'
+    row.operator(HR_FEATURES_OT_copy_report.bl_idname, icon='COPYDOWN').feature = feature.id
 
-    def draw(self, context):
-        props = context.window_manager.hr_features
-        layout = self.layout
-        col = layout.column(align=True)
+
+def draw_list(self, context):
+    """Drawn at the top of Preferences › Add-ons (prepended to USERPREF_PT_addons)."""
+    props = getattr(context.window_manager, "hr_features", None)
+    if props is None:
+        return
+    layout = self.layout
+    col = layout.column()
+    header = col.row()
+    header.prop(props, "show_list", emboss=False,
+                icon='DOWNARROW_HLT' if props.show_list else 'RIGHTARROW')
+    if props.show_list:
         for feature in FEATURES:
-            if feature.package is None:
-                continue
-            row = col.row(align=True)
-            if feature.switch:
-                row.prop(props, feature.id)
-            else:
-                row.label(text=feature.name)
-            text, icon = status(feature.id)
-            sub = row.row()
-            sub.alignment = 'RIGHT'
-            sub.label(text=text, icon=icon)
-            if _errors.get(feature.id):
-                row.operator(HR_FEATURES_OT_copy_report.bl_idname, text="", icon='COPYDOWN').feature = feature.id
-        layout.operator(HR_FEATURES_OT_copy_report.bl_idname, icon='COPYDOWN')
+            if _shown(feature):
+                _draw_row(col, context, props, feature)
+        row = col.row()
+        row.alignment = 'RIGHT'
+        row.operator(HR_FEATURES_OT_copy_report.bl_idname, text="Copy Report for All",
+                     icon='COPYDOWN')
+    layout.separator()
 
 
-classes = (HR_FeaturesProps, HR_FEATURES_OT_copy_report, USERPREF_PT_hr_features)
+classes = (HR_FeaturesProps, HR_FEATURES_OT_copy_report)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.WindowManager.hr_features = bpy.props.PointerProperty(type=HR_FeaturesProps)
+    bpy.types.USERPREF_PT_addons.prepend(draw_list)
     _running.add("hr_features")
 
 
 def unregister():
     _running.discard("hr_features")
+    bpy.types.USERPREF_PT_addons.remove(draw_list)
     del bpy.types.WindowManager.hr_features
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

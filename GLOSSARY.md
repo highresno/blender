@@ -9,8 +9,9 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | --- | --- | --- | --- |
 | Feature | feature id (`hr_<name>`) | `scripts/startup/hr_features/registry.py` | One thing Magnus asked for that upstream does not have. Has one doc, one switch (if switchable), one package. Avoid: plugin, add-on, mod. |
 | Feature doc | `docs/features/<id>.md` | `docs/features/_template.md` | The one place that describes a feature: what, why, files, commits, debug, on sync, remove. |
-| Brew Features | `hr_features` | `scripts/startup/hr_features/` | The list in Preferences › Add-ons with a switch and state per feature. |
-| Switch | `hr_features.gate()`, `is_on()` | `scripts/startup/hr_features/__init__.py` | Turns a whole feature on or off. Not the same as a feature's own settings (e.g. "Number Duplicates"). |
+| Brew Features | `hr_features` | `scripts/startup/hr_features/` | The list at the top of Preferences › Add-ons: one collapsed row per feature (switch, state; expanded: summary, settings, Copy Report). Not a separate Preferences tab (Magnus chose Add-ons, 2026-12-10). |
+| Switch | `hr_features.gate()`, `is_on()` | `scripts/startup/hr_features/__init__.py` | Turns a whole feature on or off: off means none of its Python runs and its C++ does nothing on its own. Not the same as a feature's own settings (e.g. "Number Duplicates"). |
+| Feature settings | `draw_settings(layout, context)` | the feature's `__init__.py`, passed to `gate()` | Preference-type settings of a feature, drawn in its Brew Features row. Avoid: own Preferences panel. |
 | Feature report | `report_text()` | `scripts/startup/hr_features/__init__.py` | "Copy Report": version, commit, states and errors to paste to the AI. |
 | Fork marker | `# fork: <id>` / `/* fork: <id> */` | AGENTS.md | Comment on every edit in an upstream file, naming the feature. Older markers name only the package or say `fork:`. |
 | Feature trailer | `Feature: <id>` | AGENTS.md | Last line of every commit body; `git log --grep "Feature: <id>"` finds a feature's commits. |

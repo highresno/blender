@@ -1,8 +1,8 @@
 # Duplicate Names (`hr_naming`)
 
 - Since: 2026-12-04
-- Switch: Preferences › Add-ons › Brew Features › Duplicate Names. Its own settings (including
-  "Number Duplicates") are in Preferences › Editing › Duplicate Names.
+- Switch and settings: Preferences › Add-ons › Brew Features › Duplicate Names (expand the
+  row: Number Duplicates, Delimiter, Digits, ...). Per file: Scene Names in Scene properties.
 - Package: `scripts/startup/hr_naming/`
 - Depends on: nothing
 
@@ -30,7 +30,7 @@ Only a tag that matches an existing scene counts, so other text with "@" is draw
 Scene names are a switch per file: Properties › Scene › Scene Names (saved in the file as the
 custom property `hr_scene_names` on every scene: 1 on, 0 off). New files have it on. Opening a
 file that has not decided yet: a file that already has tags turns it on silently; otherwise
-Preferences › Editing › Duplicate Names › Older Files decides: Ask (default: popup "Use Scene
+Brew Features › Duplicate Names › Older Files decides: Ask (default: popup "Use Scene
 Names" / "Keep Names"; closing the popup asks again next time), Always, Never. Turning it off
 removes the tags (names that then clash get `_01`, `_02`); numbering stays on in every file.
 
@@ -60,7 +60,7 @@ without numbers everywhere. Plan: https://claude.ai/artifact/M3PqBcTk6mYVVosE71D
     (`strip_scene_tags_in_text`).
   Blender's own unique-name code (`main_namemap.cc`) is unchanged and still makes `.001`, which is
   renamed right after.
-- Settings and data: Preferences › Editing › Duplicate Names (Number Duplicates, Delimiter, Digits,
+- Settings and data: Brew Features › Duplicate Names (Number Duplicates, Delimiter, Digits,
   Data Follows Object, Older Files, which kinds of data), stored in `<config>/hr_naming.json` in
   each channel's user folder (`%LOCALAPPDATA%\BlenderBrew\data\experimental\config`, Stable:
   `...\data\stable\config`). In .blend files: the names and the scene custom property
@@ -76,7 +76,7 @@ switch, export) has the trailer.
 - Not tested on screen yet: undo/redo, Shift+D drag, all C++ drawing (only syntax-checked).
 - Grey scene name missing: the tag must equal a scene's name exactly (as `rules.scene_tag()`
   makes it). A name clipped so short that the tag is cut is drawn as plain text.
-- Switch off (Brew Features): no renaming at all. Still active: the C++ drawing (an existing
+- Switch off: no renaming at all. Still active: the C++ drawing (an existing
   `@Scene` is still drawn grey; names are edited without it). Names already given stay.
 - Export: only exporters opened through a file browser are covered; an export run without one
   (Python script, collection exporters) keeps the tags. If Blender crashes with an exporter open,
