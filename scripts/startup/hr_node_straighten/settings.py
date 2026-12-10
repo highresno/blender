@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Straighten Links settings: spacing and glide time in the node editor sidebar (Tool tab),
-# remembered between sessions with Make Default / Reset to Default.
+# fork: Node Layout panel in the node editor sidebar (Tool tab): the four layout buttons, spacing
+# and glide time, remembered between sessions, with Make Default / Reset to Default.
 # See docs/features/hr_node_straighten.md.
 #
 # Stored in <config>/hr_node_straighten.json (each channel has its own):
@@ -73,11 +73,11 @@ def _prop(key):
 
 class HR_StraightenProps(PropertyGroup):
     x_spacing: IntProperty(
-        name="X Spacing", description="Horizontal space between a node and the nodes feeding it",
+        name="X Spacing", description="Horizontal space between columns (Clean Up, Space Horizontally)",
         subtype='PIXEL', min=0, soft_max=200, max=1000,
         get=_prop("x_spacing")[0], set=_prop("x_spacing")[1])
     y_spacing: IntProperty(
-        name="Y Spacing", description="Vertical space between nodes stacked below each other",
+        name="Y Spacing", description="Vertical space between stacked nodes (Clean Up, Space Vertically)",
         subtype='PIXEL', min=0, soft_max=100, max=1000,
         get=_prop("y_spacing")[0], set=_prop("y_spacing")[1])
     glide: FloatProperty(
@@ -89,7 +89,7 @@ class HR_StraightenProps(PropertyGroup):
 class NODE_OT_hr_straighten_defaults(Operator):
     """Save these settings as the default, or go back to the default"""
     bl_idname = "node.hr_straighten_defaults"
-    bl_label = "Straighten Links Defaults"
+    bl_label = "Node Layout Defaults"
     bl_options = {'INTERNAL'}
 
     make: BoolProperty(options={'SKIP_SAVE'})
@@ -124,7 +124,7 @@ class NODE_PT_hr_straighten(Panel):
     bl_space_type = 'NODE_EDITOR'
     bl_region_type = 'UI'
     bl_category = "Tool"
-    bl_label = "Straighten Links"
+    bl_label = "Node Layout"
     bl_options = {'DEFAULT_CLOSED'}
 
     @classmethod
@@ -136,11 +136,12 @@ class NODE_PT_hr_straighten(Panel):
         layout.use_property_split = True
         layout.use_property_decorate = False
         props = context.window_manager.hr_straighten
+        from . import draw_operators
+        draw_operators(layout.column(align=True))
         col = layout.column(align=True)
         col.prop(props, "x_spacing")
         col.prop(props, "y_spacing")
         layout.prop(props, "glide")
-        layout.operator("node.hr_straighten_links", icon='ALIGN_MIDDLE')
         row = layout.row(align=True)
         row.operator(NODE_OT_hr_straighten_defaults.bl_idname, text="Reset to Default")
         row.operator(NODE_OT_hr_straighten_defaults.bl_idname, text="Make Default").make = True

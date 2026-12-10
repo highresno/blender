@@ -1,21 +1,25 @@
-# Straighten Links (`hr_node_straighten`)
+# Node Layout (`hr_node_straighten`)
 
 - Since: 2026-12-04
-- Switch: Preferences › Add-ons › Brew Features › Straighten Links
+- Switch: Preferences › Add-ons › Brew Features › Node Layout
 - Package: `scripts/startup/hr_node_straighten/`
 - Depends on: nothing
 
 ## What
-"Straighten Links" in the node editor (Shift+E, Node menu, right-click menu) lines up the selected
-nodes; nothing else ever moves. With one node selected, the nodes feeding it directly line up
-(it stays still). Rule, agreed with Magnus 2026-12-10:
+Shift+E in the node editor opens the Node Layout pie (2026-12-10, Magnus): Clean Up at the top,
+Straighten Links on the right, Space Horizontally on the left, Space Vertically at the bottom. The
+same four are in Node menu › Node Layout, the right-click menu, and the sidebar panel. All of them
+move only selected nodes (one node selected: it and the nodes feeding it directly, it stays
+still), glide there (Glide Time, 0 = instant), are one undo step, and never touch frames.
+
+**Clean Up** (`layout.py`, rule agreed with Magnus 2026-12-10):
 - The most downstream selected nodes (no link to another selected node) stay still.
 - For each node, the node feeding its topmost linked input sits level with it, so that link is
   straight.
 - The nodes feeding its other inputs (side inputs) get their own column right next to it, each
   level with its socket; when they would overlap they stack (Y Spacing) in socket order, top to
-  bottom. They always stay below the top link, so it never runs over them. Magnus chose this
-  (2026-12-10) so it is clear which node an input belongs to; the tree gets wider.
+  bottom. They always stay below the top link, so it never runs over them. Magnus chose this so
+  it is clear which node an input belongs to; the tree gets wider.
 - The top input's node sits left of that side column (or right next to the node when there are
   no side inputs), X Spacing between columns. A multi-input top socket (Join Geometry) keeps all
   its links together in that column, stacked in their drawn order.
@@ -23,20 +27,31 @@ nodes; nothing else ever moves. With one node selected, the nodes feeding it dir
   nearest the output; its other link stays curved.
 - Nothing overlaps: a node whose spot is taken (by a placed node or an unselected node) moves down
   past it. Links pointing backwards (right to left) and links to unselected nodes are ignored.
-Nodes glide there (Glide Time, 0.18 s; 0 = instant). One undo step. Never touches frames.
 
-Settings: node editor sidebar (N) › Tool › Straighten Links: X Spacing, Y Spacing, Glide Time, a
-Straighten Links button, Reset to Default, Make Default, and a factory reset icon. Magnus asked for
-them there (2026-12-10), as controls used while working (ADR 0003). Changes are remembered.
+**Straighten Links** (`straight.py`, the first version of Shift+E): moves nodes only up or down,
+as little as possible. Keeps the most downstream node still, straightens the most important links
+first (forward links, top input sockets, links that are almost straight), and slides a node to
+the nearest free spot when its straight spot is taken.
+
+**Space Horizontally / Space Vertically** (`spacing.py`): selected nodes that overlap on X form a
+column. Horizontally: X Spacing between neighbouring columns, the right column stays, each column
+moves as a block. Vertically: in each column, Y Spacing between the nodes in their current order,
+the top node stays. These do not avoid unselected nodes.
+
+Settings: node editor sidebar (N) › Tool › Node Layout: the four buttons, X Spacing (40 px),
+Y Spacing (20 px), Glide Time (0.18 s), Reset to Default, Make Default, and a factory reset icon.
+Magnus asked for them there (2026-12-10), as controls used while working (ADR 0003). Changes are
+remembered.
 
 ## Why
-Magnus wants a smooth one-key clean-up that makes noodles straight. Python cannot see where
+Magnus wants one key for tidying nodes: clean-up, straight noodles and even spacing. Python cannot see where
 Blender draws sockets (upstream PR #117809 to expose it was declined in 2024), so a small
 read-only C++ addition exposes the drawn link end points.
 
 ## Files
-- Python: `scripts/startup/hr_node_straighten/` (`__init__.py` operator, glide, menus, keymap;
-  `layout.py` the layout without bpy; `settings.py` sidebar panel, settings and defaults).
+- Python: `scripts/startup/hr_node_straighten/` (`__init__.py` the four operators, glide, pie,
+  menus, keymap; without bpy: `layout.py` Clean Up, `straight.py` Straighten Links, `spacing.py`
+  Space; `settings.py` sidebar panel, settings and defaults).
 - Upstream edits: `source/blender/makesrna/intern/rna_nodetree.cc`, two `fork: hr_node_straighten`
   blocks adding
   read-only `NodeLink.hr_from_location` and `NodeLink.hr_to_location` (getters next to
@@ -50,14 +65,17 @@ read-only C++ addition exposes the drawn link end points.
 editor straightens links".
 
 ## Debug
-- Runs: Shift+E in a node editor with nodes selected; "Straighten Links" in the Node menu.
+- Runs: Shift+E pie in a node editor with nodes selected; Node menu › Node Layout; sidebar ›
+  Tool › Node Layout. Operators: `node.hr_clean_up`, `node.hr_straighten_links`,
+  `node.hr_space_horizontally`, `node.hr_space_vertically`; pie `NODE_MT_hr_node_layout_pie`.
 - Known weak spot: curved links from a stacked multi-input group (Join Geometry) can run over
   the side column below them.
-- Wrong layout: the rule is all in `layout.solve()` (no bpy), so a case can be rebuilt with
+- Wrong layout: the rules are in `layout.solve()`, `straight.straighten()` and `spacing.py` (no
+  bpy), so a case can be rebuilt with
   `Box`/`Link` values and run with plain `python3`.
 - Wrong positions: compare `link.hr_from_location`/`hr_to_location` with what is drawn; the getter
   copies `socket_link_connection_location()` in `drawnode.cc`.
-- Switch off: Shift+E does nothing new. Still active: the two read-only RNA properties (harmless).
+- Switch off: Shift+E does nothing new; the pie, menu entries and panel are gone. Still active: the two read-only RNA properties (harmless).
 
 ## On sync
 If `rna_nodetree.cc` conflicts, re-add the two fork blocks. Check that
@@ -69,4 +87,5 @@ Check that `NODE_MT_node` and `NODE_MT_context_menu` still exist.
 ## Remove
 Delete `scripts/startup/hr_node_straighten/`, delete the two fork blocks in `rna_nodetree.cc` (or
 `git revert` the commit above), remove the row in `hr_features/registry.py`, `GLOSSARY.md` and
-`UPSTREAM.md`, delete `<config>/hr_node_straighten.json`, and delete this file. The `hr_preview` check in `_is_layout_node()` goes with it.
+`UPSTREAM.md`, delete `<config>/hr_node_straighten.json`, and delete this file. The `hr_preview`
+check in `_is_layout_node()` goes with it.
