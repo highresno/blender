@@ -1010,6 +1010,11 @@ class NODE_PT_overlay(Panel):
         col.prop(overlay, "show_context_path", text="Context Path")
         col.prop(snode, "show_annotation", text="Annotations")
 
+        # fork: hr_node_preview. Brew toggles (Preview Active, Node Previews) are drawn here by
+        # functions in NODE_PT_overlay.hr_draw_funcs (see docs/features/hr_node_preview.md).
+        for draw_func in getattr(NODE_PT_overlay, "hr_draw_funcs", ()):
+            draw_func(self, context, col)
+
         if snode.supports_previews:
             col.separator()
             col.prop(overlay, "show_previews", text="Previews")

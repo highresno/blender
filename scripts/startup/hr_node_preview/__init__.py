@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Preview Active (Alt+V in the Geometry Nodes and Shader editors, eye button in the header).
+# fork: Preview Active (Alt+V in the Geometry Nodes and Shader editors, checkbox in Overlays).
 # While on, the viewport shows the output of the active node, as if everything after it were
 # muted, without any visible change in the node tree. Geometry Nodes: a hidden Viewer node linked
 # to the active node. Shader: a hidden Material Output (plus a hidden Emission for colors, values
@@ -466,6 +466,10 @@ def _sync_all():
             tree = space.edit_tree
             if tree is None or not _on.get(space.tree_type, False):
                 continue
+            if not space.overlay.show_overlays:
+                # Overlays off pauses the preview for this editor: the tree goes back to normal
+                # (next lines skip it, so it is cleaned) and comes back when overlays are on.
+                continue
             region = next((r for r in area.regions if r.type == 'WINDOW'), None)
             if region is None:
                 continue
@@ -603,12 +607,21 @@ class NODE_OT_hr_preview_next_output(Operator):
         return {'FINISHED'}
 
 
-def draw_header(self, context):
+def draw_overlay(_panel, context, col):
+    """Checkbox in the node editor's Overlays popover (hook in bl_ui/space_node.py)."""
     if not _editor_poll(context):
         return
     on = _on[context.space_data.tree_type]
-    self.layout.operator(NODE_OT_hr_preview_active.bl_idname, text="",
-                         icon='HIDE_OFF' if on else 'HIDE_ON', depress=on)
+    col.separator()
+    col.operator(NODE_OT_hr_preview_active.bl_idname, text="Preview Active",
+                 icon='CHECKBOX_HLT' if on else 'CHECKBOX_DEHLT', emboss=False)
+
+
+def _overlay_funcs():
+    cls = bpy.types.NODE_PT_overlay
+    if not hasattr(cls, "hr_draw_funcs"):
+        cls.hr_draw_funcs = []
+    return cls.hr_draw_funcs
 
 
 def _text(font, text, x, y, size, color, align='LEFT'):
@@ -727,7 +740,7 @@ def _register():
     global _draw_handle
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.NODE_HT_header.append(draw_header)
+    _overlay_funcs().insert(0, draw_overlay)
     for name, fn in _handlers:
         getattr(bpy.app.handlers, name).append(fn)
     _draw_handle = bpy.types.SpaceView3D.draw_handler_add(_draw_viewport_label, (), 'WINDOW', 'POST_PIXEL')
@@ -753,7 +766,8 @@ def _unregister():
         handlers = getattr(bpy.app.handlers, name)
         if fn in handlers:
             handlers.remove(fn)
-    bpy.types.NODE_HT_header.remove(draw_header)
+    if draw_overlay in _overlay_funcs():
+        _overlay_funcs().remove(draw_overlay)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
 

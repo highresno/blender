@@ -6,9 +6,10 @@
 - Depends on: nothing
 
 ## What
-Alt+V (or the eye button at the right of the node editor header) in the Geometry Nodes and Shader
-editors turns Preview Active on or off, separately for each editor type (on in Shader does not
-turn it on in Geometry Nodes). It is always off at start and after opening a file. While on, the viewport shows the output of the active
+Alt+V (or the "Preview Active" checkbox in the node editor's Overlays popover) in the Geometry
+Nodes and Shader editors turns Preview Active on or off, separately for each editor type (on in Shader does not
+turn it on in Geometry Nodes). It is always off at start and after opening a file. Overlays off in a node editor pauses it
+there (the viewport shows the normal result, no text); it comes back with the overlays. While on, the viewport shows the output of the active
 node, as if the nodes after it were muted, and follows every click; nothing visible changes in the
 node tree. Alt+Shift+V shows the node's next output. The viewport shows "Preview: <node> ›
 <output>" in the bottom left. Geometry Nodes, a node that gives a value (Math, Vector Math,
@@ -34,11 +35,17 @@ groups inside materials are not previewed (phase 2: shader node groups, World, L
 Magnus wants to see exactly what one node produces without Node Wrangler's visible viewer (which
 never links back) and without muting (wrong branch at Join/Mix, black in shaders).
 Plan: https://claude.ai/artifact/AFEGGG7wv1ujC9A5LYcr16
+2026-12-10: the eye button moved into the Overlays popover, and overlays off pauses the preview
+(grill session with Magnus).
 
 ## Files
-- Python: `scripts/startup/hr_node_preview/__init__.py` (operators, timer, header button,
+- Python: `scripts/startup/hr_node_preview/__init__.py` (operators, timer, Overlays checkbox,
   viewport label, handlers, keymap).
 - Upstream edits (find all with `git grep -n hr_node_preview`):
+  - `scripts/startup/bl_ui/space_node.py`: in `NODE_PT_overlay.draw()`, before the Previews
+    block, a loop that calls the functions in `NODE_PT_overlay.hr_draw_funcs` (set by
+    `hr_node_preview` and `hr_node_thumbnails` at register). Without the hook the checkboxes are
+    missing; Alt+V and Alt+H still work.
   - `source/blender/blenkernel/intern/node.cc`: block before `node_link_is_hidden()` (static
     `hr_node_is_preview_helper`) and two lines inside it: links to or from helper nodes count as
     hidden (drawing, link picking, drop-on-link, copy).
@@ -67,7 +74,8 @@ node's result in the viewport", `b52032b6` "Preview Active writes the values of 
 value nodes in the viewport".
 
 ## Debug
-- Runs: the eye button in the Geometry Nodes / Shader editor header; Alt+V.
+- Runs: Overlays › Preview Active in the Geometry Nodes / Shader editor; Alt+V. Nothing happens
+  while that editor's overlays are off.
 - Known weak spots: the GN viewer is only restored if the user's viewer was linked; shader inside
   node groups is not supported yet.
 - Switch off: turns preview off and removes helpers. Still active: the C++ that hides nodes with

@@ -65,7 +65,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Updates | `hr_update` | `source/blender/windowmanager/intern/wm_window.cc` |
 | Duplicate Names | `hr_naming` | `source/blender/editors/space_outliner/outliner_draw.cc` |
 | Straighten Links | `hr_node_straighten` | `source/blender/makesrna/intern/rna_nodetree.cc` |
-| Preview Active | `hr_node_preview` | `blenkernel/intern/node.cc`, `editors/space_node/node_draw.cc`, `editors/space_node/node_socket_tooltip.cc`, `makesrna/intern/rna_node_socket.cc`, `nodes/shader/node_shader_tree.cc` |
+| Preview Active | `hr_node_preview` | `scripts/startup/bl_ui/space_node.py`, `blenkernel/intern/node.cc`, `editors/space_node/node_draw.cc`, `editors/space_node/node_socket_tooltip.cc`, `makesrna/intern/rna_node_socket.cc`, `nodes/shader/node_shader_tree.cc` |
 | Node Previews | `hr_node_thumbnails` | none (uses `NodeSocket.hr_inspect_value()` of `hr_node_preview`) |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
