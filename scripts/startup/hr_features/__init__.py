@@ -158,7 +158,7 @@ def set_on(feature_id, on):
 
 
 def status(feature_id):
-    """(text, icon) for the Preferences list."""
+    """(text, icon) for Copy Report; the list shows only the icon (or the error text)."""
     feature = BY_ID[feature_id]
     if _errors.get(feature_id) and feature_id not in _running:
         return "Failed to start", 'ERROR'
@@ -268,17 +268,26 @@ def _draw_row(layout, context, props, feature):
     expanded = getattr(props, "show_" + feature.id)
     row.prop(props, "show_" + feature.id, text="", emboss=False,
              icon='DOWNARROW_HLT' if expanded else 'RIGHTARROW')
+    # Like Blender's add-on rows: a feature that is off is greyed out (still clickable), and the
+    # state is one icon on the right, a flask (white on, grey off). Errors keep icon and text.
+    lit = feature.id in _running or not feature.switch
+    main = row.row(align=True)
+    main.active = lit
     if feature.switch:
-        row.prop(props, feature.id)
+        main.prop(props, feature.id)
     else:
-        row.label(text=feature.name, icon='LOCKED')
-    text, icon = status(feature.id)
-    sub = row.row()
-    sub.alignment = 'RIGHT'
-    sub.label(text=text, icon=icon)
+        main.label(text=feature.name, icon='LOCKED')
+    right = row.row()
+    right.alignment = 'RIGHT'
+    if _errors.get(feature.id):
+        right.label(text=status(feature.id)[0], icon='ERROR')
+    else:
+        right.active = lit
+        right.label(icon='EXPERIMENTAL')
     if not expanded:
         return
     col = box.column()
+    col.active = lit
     col.label(text=feature.summary)
     if feature.uses:
         col.label(text="Uses: " + ", ".join(BY_ID[i].name for i in feature.uses), icon='LINKED')
@@ -294,6 +303,7 @@ def _draw_row(layout, context, props, feature):
             report_error(feature.id)
     elif draw is not None:
         col.label(text="Settings show while the feature is on.", icon='INFO')
+    col = box.column()
     if _errors.get(feature.id):
         col.label(text=_errors[feature.id].strip().splitlines()[-1], icon='ERROR')
     row = col.row()

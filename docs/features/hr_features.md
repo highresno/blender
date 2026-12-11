@@ -10,8 +10,12 @@ Brew Features sits at the top of Preferences › Add-ons, above Blender's add-on
 heading is a search row drawn like Blender's add-on search: "Search Features" (matches name and
 description, not saved) and "Enabled Only" (saved; keeps locked rows and every feature switched
 on, also one that failed to start). Rows are sorted by name, locked (Always on) rows first. Each
-feature is a collapsed row: arrow, switch (or a lock for always-on features), name and state (On,
-Off, Off for this session, Failed to start, Always on). Expanded, a row shows one line on what the
+feature is a collapsed row: arrow, switch (or a lock for always-on features), name and, on the
+right, Blender's flask icon (`EXPERIMENTAL`): white while the feature runs (always for locked rows),
+grey when it is off. Like Blender's add-on rows, a row that is off is greyed out (name, icon and
+expanded text) but can still be clicked. An error shows a warning icon with "Failed to start" or
+"Running, with an error" instead of the flask. Copy Report keeps the state as text (On, Off, Off
+for this session, Failed to start, Always on). Expanded, a row shows one line on what the
 feature does, which features it uses or is used by ("Uses: Preview Active", "Used by:
 Node Previews"), its settings (only while it is on) and Copy Report. The switch turns the whole
 feature on or off at once and is remembered. A feature that raises an error while starting is
@@ -60,7 +64,7 @@ time. See docs/decisions/0001-features-are-registered.md.
   checked (`git fetch --unshallow`).
 
 ## On sync
-Check that Preferences still has the `addons` context and `WindowManager.clipboard`, and that `UILayout.prop` still takes `placeholder` (used by the search field).
+Check that the `EXPERIMENTAL` icon still exists, that Preferences still has the `addons` context and `WindowManager.clipboard`, and that `UILayout.prop` still takes `placeholder` (used by the search field).
 
 ## Remove
 Not meant to be removed. If ever: replace `hr_features.gate(...)` in each feature with plain
