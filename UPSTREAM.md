@@ -70,6 +70,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Node Previews | `hr_node_thumbnails` | `editors/space_node/node_draw.cc` (also uses `NodeSocket.hr_inspect_value()` of `hr_node_preview`) |
 | Node Snapping | `hr_node_snap` | `source/blender/editors/transform/transform.cc`, `editors/transform/transform_convert_node.cc`, `editors/transform/CMakeLists.txt`, `makesrna/intern/rna_space_api.cc` (logic in own files `editors/transform/hr_node_snap.cc/.hh`) |
 | Graph Easing | `hr_graph_easing` | `source/blender/editors/include/UI_interface_c.hh`, `editors/interface/interface_handlers.cc`, `editors/interface/interface_widgets.cc`, `editors/interface/CMakeLists.txt`, `makesrna/intern/rna_ui_api.cc` (logic in own files `editors/interface/interface_hr_easing.hh`, `interface_hr_easing_handler.inc`, `templates/interface_template_hr_easing.cc`) |
+| Workspace View Sync | `hr_view_sync` | none |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
 

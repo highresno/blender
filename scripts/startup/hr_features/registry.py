@@ -36,6 +36,9 @@ FEATURES = (
     Feature("hr_graph_easing", "Graph Easing", True, "hr_graph_easing",
             "Graph Editor sidebar › Easing: drag an easing curve onto selected keys, presets, "
             "copy/paste easing."),
+    Feature("hr_view_sync", "Workspace View Sync", True, "hr_view_sync",
+            "Same 3D view, shading and overlays in every workspace; each workspace chooses what "
+            "it syncs."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}
