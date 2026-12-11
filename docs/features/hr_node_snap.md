@@ -72,11 +72,14 @@ on), straight links, and the same spacing as Clean Up.
 - Errors from the timer go to Brew Features › Copy Report.
 - Shift is read from the window's live key state (`eventstate->modifier`), so it also works when
   Shift was held before the move started.
-- The stop keeps state per move (`g_stop` in hr_node_snap.cc: start position, last offset, ignored
+- The stop keeps state per move (`stop_state()` in hr_node_snap.cc: start position, last offset, ignored
   nodes); a new move is detected by a new TransInfo or start position.
 - Weak spots: guides use each node's bounds and socket positions from the last redraw, so a
   node that was never drawn (just added) only snaps to the grid in the first frame. Links to
   hidden sockets are skipped. Only translation (not R/S) uses it.
+- State with heap memory (`guide_lines()`, `stop_state()`) is constructed on first use inside a
+  function, never as a global `Vector`/`Set`: a global one is freed after Blender's leak detector
+  and crashed Blender on quit (`MEM_lockfree_freeN` › `print_error` in WM_exit).
 - Switch off: the C++ stays compiled in but is off (`hr_snap_set(enabled=False)`, also its default
   at start), so Ctrl and Shift behave exactly as in Blender.
 

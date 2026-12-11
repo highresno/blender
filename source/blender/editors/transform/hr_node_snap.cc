@@ -61,8 +61,14 @@ struct GuideLine {
   float2 b;
 };
 
-/* Lines of the last snap, drawn while Ctrl is held. */
-Vector<GuideLine> g_lines;
+/* Lines of the last snap, drawn while Ctrl is held. Constructed on first use, not as a global:
+ * a global Vector is destroyed after Blender's leak detector has run, and freeing its buffer
+ * then crashes Blender on quit. */
+Vector<GuideLine> &guide_lines()
+{
+  static Vector<GuideLine> lines;
+  return lines;
+}
 
 enum class GuideKind { Align, Spacing, Socket };
 
@@ -150,7 +156,12 @@ struct StopState {
   Set<const bNode *> ignored;
 };
 
-StopState g_stop;
+/* Constructed on first use, like guide_lines(). */
+StopState &stop_state()
+{
+  static StopState state;
+  return state;
+}
 
 constexpr float STOP_EPS = 0.01f;
 
@@ -190,16 +201,16 @@ void stop_state_ensure(const TransInfo *t,
                        const float spacing_x,
                        const float spacing_y)
 {
-  if (g_stop.t == t && math::distance(g_stop.iloc0, iloc0) < STOP_EPS) {
+  if (stop_state().t == t && math::distance(stop_state().iloc0, iloc0) < STOP_EPS) {
     return;
   }
-  g_stop.t = t;
-  g_stop.iloc0 = iloc0;
-  g_stop.prev_offset = float2(0.0f);
-  g_stop.ignored.clear();
+  stop_state().t = t;
+  stop_state().iloc0 = iloc0;
+  stop_state().prev_offset = float2(0.0f);
+  stop_state().ignored.clear();
   for (const bNode *node : others) {
     if (rects_overlap(block0, stop_zone(node->runtime->draw_bounds, spacing_x, spacing_y))) {
-      g_stop.ignored.add(node);
+      stop_state().ignored.add(node);
     }
   }
 }
@@ -218,21 +229,21 @@ float2 apply_stops(const float2 offset,
   /* Ignored nodes count again once the block is free of them. */
   const rctf candidate = translated(block0, offset);
   Vector<const bNode *> freed;
-  for (const bNode *node : g_stop.ignored) {
+  for (const bNode *node : stop_state().ignored) {
     if (!rects_overlap(candidate, stop_zone(node->runtime->draw_bounds, spacing_x, spacing_y))) {
       freed.append(node);
     }
   }
   for (const bNode *node : freed) {
-    g_stop.ignored.remove(node);
+    stop_state().ignored.remove(node);
   }
 
-  const rctf prev = translated(block0, g_stop.prev_offset);
+  const rctf prev = translated(block0, stop_state().prev_offset);
   float2 result = offset;
   for (int pass = 0; pass < 4; pass++) {
     bool changed = false;
     for (const bNode *node : others) {
-      if (g_stop.ignored.contains(node)) {
+      if (stop_state().ignored.contains(node)) {
         continue;
       }
       /* Shift only stops sideways, against nodes at the same height. */
@@ -263,7 +274,7 @@ float2 apply_stops(const float2 offset,
       break;
     }
   }
-  g_stop.prev_offset = result;
+  stop_state().prev_offset = result;
   return result;
 }
 
@@ -304,13 +315,13 @@ void hr_node_snap_set(const bool enabled,
   g_config.spacing_x = std::max(0.0f, spacing_x);
   g_config.spacing_y = std::max(0.0f, spacing_y);
   if (!enabled) {
-    g_lines.clear();
+    guide_lines().clear();
   }
 }
 
 bool hr_node_snap_apply(TransInfo *t)
 {
-  g_lines.clear();
+  guide_lines().clear();
   if (!hr_node_snap_uses_shift(t) || !t->region) {
     return false;
   }
@@ -356,7 +367,7 @@ bool hr_node_snap_apply(TransInfo *t)
   }
 
   if (!ctrl && !shift) {
-    g_stop.prev_offset = float2(tc->data[0].loc) - iloc0;
+    stop_state().prev_offset = float2(tc->data[0].loc) - iloc0;
     return false;
   }
 
@@ -525,7 +536,7 @@ bool hr_node_snap_apply(TransInfo *t)
     for (const Guide &g : snap_x.guides) {
       const rctf &o = g.other;
       if (g.kind == GuideKind::Align) {
-        g_lines.append({float2(g.value, std::min(final_block.ymin, o.ymin)),
+        guide_lines().append({float2(g.value, std::min(final_block.ymin, o.ymin)),
                         float2(g.value, std::max(final_block.ymax, o.ymax))});
       }
       else {
@@ -533,7 +544,7 @@ bool hr_node_snap_apply(TransInfo *t)
                         0.5f;
         const float x0 = g.value < 0.0f ? o.xmax : final_block.xmax;
         const float x1 = g.value < 0.0f ? final_block.xmin : o.xmin;
-        g_lines.append({float2(x0, y), float2(x1, y)});
+        guide_lines().append({float2(x0, y), float2(x1, y)});
       }
     }
   }
@@ -541,7 +552,7 @@ bool hr_node_snap_apply(TransInfo *t)
     for (const Guide &g : snap_y.guides) {
       const rctf &o = g.other;
       if (g.kind == GuideKind::Align) {
-        g_lines.append({float2(std::min(final_block.xmin, o.xmin), g.value),
+        guide_lines().append({float2(std::min(final_block.xmin, o.xmin), g.value),
                         float2(std::max(final_block.xmax, o.xmax), g.value)});
       }
       else if (g.kind == GuideKind::Spacing) {
@@ -549,11 +560,11 @@ bool hr_node_snap_apply(TransInfo *t)
                         0.5f;
         const float y0 = g.value < 0.0f ? final_block.ymax : o.ymax;
         const float y1 = g.value < 0.0f ? o.ymin : final_block.ymin;
-        g_lines.append({float2(x, y0), float2(x, y1)});
+        guide_lines().append({float2(x, y0), float2(x, y1)});
       }
       else {
         const float y = g.other_socket.y;
-        g_lines.append({float2(std::min(g.moved_socket.x + adjust.x, g.other_socket.x), y),
+        guide_lines().append({float2(std::min(g.moved_socket.x + adjust.x, g.other_socket.x), y),
                         float2(std::max(g.moved_socket.x + adjust.x, g.other_socket.x), y)});
       }
     }
@@ -563,7 +574,7 @@ bool hr_node_snap_apply(TransInfo *t)
 
 void hr_node_snap_draw(const TransInfo *t)
 {
-  if (!g_config.enabled || t->spacetype != SPACE_NODE || !t->region || g_lines.is_empty()) {
+  if (!g_config.enabled || t->spacetype != SPACE_NODE || !t->region || guide_lines().is_empty()) {
     return;
   }
   const SpaceNode *snode = t->area->spacedata.first_as<SpaceNode>();
@@ -587,7 +598,7 @@ void hr_node_snap_draw(const TransInfo *t)
       immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
   immUniformColor4ub(col[0], col[1], col[2], 128);
-  for (const GuideLine &line : g_lines) {
+  for (const GuideLine &line : guide_lines()) {
     const float xmin = std::min(line.a.x, line.b.x);
     const float xmax = std::max(line.a.x, line.b.x);
     const float ymin = std::min(line.a.y, line.b.y);
