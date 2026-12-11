@@ -123,7 +123,7 @@ def _draw_header(self, context):
                  icon='LOCKVIEW_ON' if on else 'LOCKVIEW_OFF')
         sub = row.row(align=True)
         sub.active = on
-        sub.popover(VIEW3D_PT_hr_view_sync.__name__, text="", icon='DOWNARROW_HLT')
+        sub.popover(VIEW3D_PT_hr_view_sync.__name__, text="")  # Blender draws the arrow itself
     except Exception:
         hr_features.report_error(FEATURE)
 
