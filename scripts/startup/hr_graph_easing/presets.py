@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: hr_graph_easing. Easing presets: stored in <config>/hr_graph_easing.json (each channel,
 # Stable and Experimental, has its own config folder), shared by all .blend files, shown as
-# tiles with a small picture of the curve.
+# compact buttons with a small icon of the curve.
 #
 # File: {"presets": [{"name": "Easy Ease", "curve": [0.333, 0.0, 0.667, 1.0]}, ...]}
 # The 5 starter presets are written the first time; they can be renamed and deleted like any
@@ -20,7 +20,7 @@ STARTERS = (
     ("Strong Ease", (0.75, 0.0, 0.25, 1.0)),
 )
 
-THUMB = 64
+THUMB = 32
 _presets = None
 _previews = None
 
@@ -141,7 +141,7 @@ def _draw(curve):
     """RGBA floats (bottom row first) of the curve on a transparent square."""
     size = THUMB
     px = [0.0] * (size * size * 4)
-    pad = 8
+    pad = 3
     span = size - 2 * pad
     x1, y1, x2, y2 = curve
     # Zoom like the big graph, so both handles are always inside.
@@ -164,19 +164,12 @@ def _draw(curve):
                         if a >= px[i + 3]:
                             px[i:i + 4] = (color[0], color[1], color[2], a)
 
-    handle = (0.55, 0.5, 1.0)
-    line = (0.9, 0.9, 0.9)
-    steps = 120
-    for s in range(steps + 1):
-        t = s / steps
-        # Handle lines (thin).
-        plot(x1 * t, y1 * t, handle, 0.6)
-        plot(1.0 + (x2 - 1.0) * t, 1.0 + (y2 - 1.0) * t, handle, 0.6)
-    for s in range(steps + 1):
-        t = s / steps
+    # Small icon next to the name: only the curve, thin and light (Magnus 2026-12-11).
+    line = (0.85, 0.85, 0.85)
+    steps = 90
+    for s_ in range(steps + 1):
+        t = s_ / steps
         u = 1.0 - t
         b1, b2, b3 = 3 * u * u * t, 3 * u * t * t, t * t * t
-        plot(b1 * x1 + b2 * x2 + b3, b1 * y1 + b2 * y2 + b3, line, 1.1)
-    plot(x1, y1, handle, 2.2)
-    plot(x2, y2, handle, 2.2)
+        plot(b1 * x1 + b2 * x2 + b3, b1 * y1 + b2 * y2 + b3, line, 0.9)
     return px

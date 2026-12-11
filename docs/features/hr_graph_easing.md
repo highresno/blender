@@ -14,8 +14,11 @@ Graph Editor › sidebar (N) › **Easing** tab:
   both handles are visible (Magnus 2026-12-11); the zoom stands still while dragging and
   catches up on release. Colors follow the theme: background like a slider track, curve in the
   text color, handles in the slider fill color (blue by default).
-- Live: the graph shows the easing of the reference key (the first selected key on the active
-  curve, else the first selected key), and every change goes straight onto **all selected keys
+- Live: the graph shows the reference key (the first selected key on the active curve, else the
+  first selected key): Out is its right handle; In is the next key's left handle when the next
+  key is selected too (so the graph is the segment between them), otherwise the key's own left
+  handle. A note under the graph says when the reference key is the first key (In does nothing)
+  or the last (Out does nothing). Every change goes straight onto **all selected keys
   on all visible curves**. Dragging one handle changes only that side on every selected key; the
   other side keeps its own value.
 - Per key, like After Effects: a selected key gets Out on its right handle (towards the next
@@ -29,8 +32,9 @@ Graph Editor › sidebar (N) › **Easing** tab:
   text; **Out** and **In** sliders in % (how far the handle reaches in time, After Effects'
   influence); **Copy** / **Paste** easing (also **Ctrl+Alt+C** / **Ctrl+Alt+V** in the Graph
   Editor). Copy takes the reference key's Out and In; Paste puts both on the selected keys.
-- **Presets** subpanel: tiles with a small picture of the curve and the name. Click a tile's name
-  to put it on the selected keys; right-click it for Rename / Delete. **Save Preset** stores the
+- **Presets** subpanel: compact buttons in two columns, a small icon of the curve and the name;
+  the preset that matches the graph is shown pressed. Click one to put it on the selected keys;
+  right-click it for Rename / Delete. No help text (Magnus 2026-12-11). **Save Preset** stores the
   curve in the graph. Starts with Linear, Easy Ease, Ease In, Ease Out and Strong Ease.
 
 ## Why
@@ -44,7 +48,8 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
 ## Files
 - Python: `scripts/startup/hr_graph_easing/__init__.py` (properties on `WindowManager.hr_graph_easing`, panel,
   operators, keys, right-click menu entries), `easing.py` (reading and writing handles),
-  `presets.py` (JSON file, thumbnails).
+  `presets.py` (JSON file, thumbnails). Test without Blender:
+  `python3 scripts/fork/test_hr_graph_easing.py` (drag a handle, read it back, per selection).
 - C++ (own files):
   - `source/blender/editors/interface/interface_hr_easing.hh` (declarations),
   - `source/blender/editors/interface/templates/interface_template_hr_easing.cc` (drawing, handle math,
@@ -83,6 +88,9 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   calls `easing.apply()`.
 - Undo: window manager properties have no undo, so the widget sets `BUT_UNDO` itself (one step
   per drag) and the Out/In sliders push one step 0.4 s after they stop (timer).
+- First version showed In from the reference key's own left handle even when the next key was
+  selected, while dragging In wrote the next key's left handle, so the In dot jumped back
+  (fixed; the test above covers it).
 - Weak spots: on a flat segment (both keys the same value) a handle cannot go up or down, so
   the graph snaps the handle back to the line. Esc during a drag puts the reference key's old
   values on all selected keys (not each key's own); use Ctrl+Z for that. With several keys

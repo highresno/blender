@@ -298,10 +298,14 @@ class GRAPH_PT_hr_easing(Panel):
         props = context.window_manager.hr_graph_easing
         selection = easing.selected_keys(context)
         count = sum(len(idx) for _fc, idx in selection)
+        no_in = no_out = False
 
         if count:
             ref = easing.reference_key(context, selection)
             values = easing.read(*ref)
+            fc, i, in_key = ref
+            no_in = in_key == 0
+            no_out = i + 1 >= len(fc.keyframe_points)
             if _last is None or any(abs(a - b) > 1e-5 for a, b in zip(values, _last)):
                 _set_curve_quietly(props, values)
 
@@ -312,6 +316,11 @@ class GRAPH_PT_hr_easing(Panel):
         col = layout.column()
         col.enabled = count > 0
         col.template_hr_easing(props, "curve")
+
+        if no_in or no_out:
+            # The reference key is the first (or last) key: that side has no segment to shape.
+            layout.label(text="First key: In does nothing" if no_in else
+                         "Last key: Out does nothing", icon='INFO')
 
         row = layout.row(align=True)
         row.label(text=easing.as_text(props.curve))
@@ -338,18 +347,15 @@ class GRAPH_PT_hr_easing_presets(Panel):
     def draw(self, context):
         layout = self.layout
         items = presets.get()
-        grid = layout.grid_flow(row_major=True, columns=0, even_columns=True, even_rows=True,
-                                align=False)
+        current = tuple(context.window_manager.hr_graph_easing.curve)
+        # Compact buttons: small curve icon and name; the one matching the graph is pressed.
+        grid = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
         for i, item in enumerate(items):
-            tile = grid.column(align=True)
-            tile.template_icon(icon_value=presets.thumbnail(i), scale=3.0)
-            op = tile.operator(GRAPH_OT_hr_easing_preset_apply.bl_idname, text=item["name"])
+            same = all(abs(a - b) < 1e-3 for a, b in zip(item["curve"], current))
+            op = grid.operator(GRAPH_OT_hr_easing_preset_apply.bl_idname, text=item["name"],
+                               icon_value=presets.thumbnail(i), depress=same)
             op.hr_easing_preset = i
         layout.operator(GRAPH_OT_hr_easing_preset_save.bl_idname, icon='ADD')
-        col = layout.column(align=True)
-        col.label(text="Select keys, then drag a handle")
-        col.label(text="or click a preset. Ctrl: snap.")
-        col.label(text="Ctrl+Alt+C / V: copy / paste easing")
 
 
 # ---------------------------------------------------------------------------

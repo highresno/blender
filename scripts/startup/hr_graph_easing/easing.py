@@ -30,20 +30,29 @@ def selected_keys(context):
 
 
 def reference_key(context, selection=None):
-    """The key the graph shows: the first selected key on the active curve, else the first one."""
+    """What the graph shows: (fcurve, key index, index of the key whose In is shown).
+
+    The key is the first selected key on the active curve (else the first selected key). Out is
+    its right handle. In is the next key's left handle when that key is selected too (so the
+    graph is exactly the segment between them, which is what a drag of In changes), otherwise
+    the key's own left handle (its other side)."""
     selection = selected_keys(context) if selection is None else selection
     if not selection:
         return None
     active = getattr(context, "active_editable_fcurve", None)
-    for fc, idx in selection:
-        if active is not None and fc == active:
-            return fc, idx[0]
     fc, idx = selection[0]
-    return fc, idx[0]
+    for c, ids in selection:
+        if active is not None and c == active:
+            fc, idx = c, ids
+            break
+    i = idx[0]
+    in_key = i + 1 if (i + 1) in idx else i
+    return fc, i, in_key
 
 
-def read(fc, i):
-    """(x1, y1, x2, y2) of key i: Out from its right handle, In from its left handle."""
+def read(fc, i, in_key=None):
+    """(x1, y1, x2, y2): Out from key i's right handle, In from key in_key's left handle
+    (default: key i itself)."""
     points = fc.keyframe_points
     n = len(points)
     x1, y1, x2, y2 = DEFAULT
@@ -57,15 +66,17 @@ def read(fc, i):
         elif dx > EPS:
             x1 = (k.handle_right[0] - k.co[0]) / dx
             y1 = (k.handle_right[1] - k.co[1]) / dy if abs(dy) > EPS else 0.0
-    if i > 0:
-        prv = points[i - 1]
-        dx = k.co[0] - prv.co[0]
-        dy = k.co[1] - prv.co[1]
+    j = i if in_key is None else in_key
+    if 0 < j < n:
+        kj = points[j]
+        prv = points[j - 1]
+        dx = kj.co[0] - prv.co[0]
+        dy = kj.co[1] - prv.co[1]
         if prv.interpolation != 'BEZIER':
             x2, y2 = LINEAR[2], LINEAR[3]
         elif dx > EPS:
-            x2 = (k.handle_left[0] - prv.co[0]) / dx
-            y2 = (k.handle_left[1] - prv.co[1]) / dy if abs(dy) > EPS else 1.0
+            x2 = (kj.handle_left[0] - prv.co[0]) / dx
+            y2 = (kj.handle_left[1] - prv.co[1]) / dy if abs(dy) > EPS else 1.0
     return (_clamp01(x1), y1, _clamp01(x2), y2)
 
 
