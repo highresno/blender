@@ -11,8 +11,10 @@
  * Python: scripts/startup/hr_graph_easing/. See docs/features/hr_graph_easing.md.
  */
 
+#include <algorithm>
 #include <cmath>
 
+#include "DNA_theme_types.h"
 #include "DNA_userdef_types.h"
 
 #include "BLI_math_base_c.hh"
@@ -27,30 +29,66 @@
 #include "RNA_access.hh"
 
 #include "UI_interface_layout.hh"
+#include "UI_resources.hh"
 #include "interface_hr_easing.hh"
 #include "interface_intern.hh"
 
 namespace blender::ui {
 
-/* Visible value range: the unit square plus room for overshoot above and below. */
-static constexpr float HR_EASE_Y_BELOW = 0.25f;
-static constexpr float HR_EASE_Y_ABOVE = 0.25f;
+/* Room around the curve and handles, as a part of the shown value range. */
+static constexpr float HR_EASE_MARGIN = 0.12f;
 /* Hard limits for a handle's value (y); time (x) is always 0..1. */
 static constexpr float HR_EASE_Y_MIN = -1.0f;
 static constexpr float HR_EASE_Y_MAX = 2.0f;
 
+bool hr_easing_get(const Button *but, float r_values[4]);
+
+/* The value range shown is zoomed so both handles are always visible (Magnus 2026-12-11). It is
+ * kept still while a handle is dragged, so the handle does not run away from the mouse. */
+static struct {
+  bool frozen = false;
+  float ymin = 0.0f, ymax = 1.0f;
+} hr_easing_zoom;
+
+static void hr_easing_range(const float v[4], float *r_ymin, float *r_ymax)
+{
+  if (hr_easing_zoom.frozen) {
+    *r_ymin = hr_easing_zoom.ymin;
+    *r_ymax = hr_easing_zoom.ymax;
+    return;
+  }
+  const float lo = std::min({0.0f, v[1], v[3]});
+  const float hi = std::max({1.0f, v[1], v[3]});
+  const float margin = (hi - lo) * HR_EASE_MARGIN;
+  *r_ymin = lo - margin;
+  *r_ymax = hi + margin;
+}
+
+void hr_easing_freeze(const Button *but, const bool freeze)
+{
+  float v[4] = {0.333f, 0.0f, 0.667f, 1.0f};
+  hr_easing_get(but, v);
+  hr_easing_zoom.frozen = false;
+  if (freeze) {
+    hr_easing_range(v, &hr_easing_zoom.ymin, &hr_easing_zoom.ymax);
+    hr_easing_zoom.frozen = true;
+  }
+}
+
 namespace {
-/** Maps the unit square (0..1) to a rectangle. */
+/** Maps the unit square (0..1) into a rectangle, zoomed so ymin..ymax fills its height. */
 struct EaseView {
   float x0, y0, w, h;
 
-  explicit EaseView(const rctf &r)
+  EaseView(const rctf &r, const float v[4])
   {
-    const float pad_x = BLI_rctf_size_x(&r) * 0.08f;
+    float ymin, ymax;
+    hr_easing_range(v, &ymin, &ymax);
+    const float pad_x = BLI_rctf_size_x(&r) * HR_EASE_MARGIN / (1.0f + 2.0f * HR_EASE_MARGIN);
     w = BLI_rctf_size_x(&r) - 2.0f * pad_x;
-    h = BLI_rctf_size_y(&r) / (1.0f + HR_EASE_Y_BELOW + HR_EASE_Y_ABOVE);
+    h = BLI_rctf_size_y(&r) / (ymax - ymin);
     x0 = r.xmin + pad_x;
-    y0 = r.ymin + HR_EASE_Y_BELOW * h;
+    y0 = r.ymin - ymin * h;
   }
   float x(const float u) const
   {
@@ -84,7 +122,7 @@ int hr_easing_pick(const Button *but, const float mx, const float my, float r_of
 {
   float v[4] = {0.333f, 0.0f, 0.667f, 1.0f};
   hr_easing_get(but, v);
-  const EaseView view(but->rect);
+  const EaseView view(but->rect, v);
   const float d_out = square_f(view.x(v[0]) - mx) + square_f(view.y(v[1]) - my);
   const float d_in = square_f(view.x(v[2]) - mx) + square_f(view.y(v[3]) - my);
   const int handle = (d_in < d_out) ? 1 : 0;
@@ -105,7 +143,7 @@ bool hr_easing_drag(
   if (!hr_easing_get(but, v) || !ELEM(handle, 0, 1)) {
     return false;
   }
-  const EaseView view(but->rect);
+  const EaseView view(but->rect, v);
   if (view.w <= 0.0f || view.h <= 0.0f) {
     return false;
   }
@@ -142,16 +180,24 @@ void hr_easing_draw(ARegion *region, Button *but, const uiWidgetColors *wcol, co
   }
   rctf rectf;
   BLI_rctf_rcti_copy(&rectf, rect);
-  const EaseView view(rectf);
+  const EaseView view(rectf, v);
   const bool inactive = (but->flag & (BUT_DISABLED | BUT_INACTIVE)) != 0;
 
-  /* Background and outline, like the other curve widgets. */
-  float col_inner[4], col_outline[4];
-  rgba_uchar_to_float(col_inner, wcol->inner);
+  /* Colors from the theme (Magnus 2026-12-11: light curve, accent handles): background like a
+   * slider's track, curve in the regular text color, handles in the slider's fill color. */
+  const ThemeUI &tui = theme::theme_get()->tui;
+  const uiWidgetColors &slider = tui.wcol_numslider;
+  float col_back[4], col_outline[4], col_curve[4], col_accent[4];
+  rgba_uchar_to_float(col_back, slider.inner);
   rgba_uchar_to_float(col_outline, wcol->outline);
+  rgba_uchar_to_float(col_curve, tui.wcol_regular.text);
+  rgba_uchar_to_float(col_accent, slider.item);
+  col_curve[3] = inactive ? 0.5f : 1.0f;
+  col_accent[3] = inactive ? 0.4f : 1.0f;
+
   draw_roundbox_corner_set(CNR_ALL);
   draw_roundbox_4fv_ex(
-      &rectf, col_inner, nullptr, 1.0f, col_outline, U.pixelsize, 4.0f * UI_SCALE_FAC);
+      &rectf, col_back, nullptr, 1.0f, col_outline, U.pixelsize, 4.0f * UI_SCALE_FAC);
 
   int scissor[4];
   GPU_scissor_get(scissor);
@@ -165,12 +211,22 @@ void hr_easing_draw(ARegion *region, Button *but, const uiWidgetColors *wcol, co
   GPUVertFormat *format = immVertexFormat();
   uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32);
 
-  /* Grid in quarters over the unit square. */
+  /* Grid in quarters over the unit square, its edges (0 and 1) a bit stronger. */
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  immUniformColor3ubvAlpha(wcol->outline_sel, 48);
-  immBegin(GPU_PRIM_LINES, 5 * 4);
-  for (int i = 0; i <= 4; i++) {
+  immUniformColor4f(col_curve[0], col_curve[1], col_curve[2], 0.07f);
+  immBegin(GPU_PRIM_LINES, 3 * 4);
+  for (int i = 1; i <= 3; i++) {
     const float f = i * 0.25f;
+    immVertex2f(pos, view.x(f), view.y(0.0f));
+    immVertex2f(pos, view.x(f), view.y(1.0f));
+    immVertex2f(pos, view.x(0.0f), view.y(f));
+    immVertex2f(pos, view.x(1.0f), view.y(f));
+  }
+  immEnd();
+  immUniformColor4f(col_curve[0], col_curve[1], col_curve[2], 0.16f);
+  immBegin(GPU_PRIM_LINES, 2 * 4);
+  for (int i = 0; i <= 1; i++) {
+    const float f = float(i);
     immVertex2f(pos, view.x(f), view.y(0.0f));
     immVertex2f(pos, view.x(f), view.y(1.0f));
     immVertex2f(pos, view.x(0.0f), view.y(f));
@@ -185,7 +241,7 @@ void hr_easing_draw(ARegion *region, Button *but, const uiWidgetColors *wcol, co
   immUniform2fv("viewportSize", &viewport[2]);
 
   /* Handle lines. */
-  immUniformColor3ubvAlpha(wcol->inner_sel, inactive ? 96 : 255);
+  immUniformColor4fv(col_accent);
   immUniform1f("lineWidth", 1.5f * U.pixelsize);
   immBegin(GPU_PRIM_LINES, 4);
   immVertex2f(pos, view.x(0.0f), view.y(0.0f));
@@ -196,8 +252,8 @@ void hr_easing_draw(ARegion *region, Button *but, const uiWidgetColors *wcol, co
 
   /* The curve. */
   constexpr int segments = 64;
-  immUniformColor3ubvAlpha(wcol->text, inactive ? 128 : 255);
-  immUniform1f("lineWidth", 2.0f * U.pixelsize);
+  immUniformColor4fv(col_curve);
+  immUniform1f("lineWidth", 2.5f * U.pixelsize);
   immBegin(GPU_PRIM_LINE_STRIP, segments + 1);
   for (int i = 0; i <= segments; i++) {
     float pt[2];
@@ -207,30 +263,30 @@ void hr_easing_draw(ARegion *region, Button *but, const uiWidgetColors *wcol, co
   immEnd();
   immUnbindProgram();
 
-  /* End points and the two handles. */
+  /* End points, then the two handles: an accent dot with a ring in the background color. */
   immBindBuiltinProgram(GPU_SHADER_2D_POINT_UNIFORM_SIZE_UNIFORM_COLOR_AA);
   GPU_program_point_size(true);
   const float point = max_ff(U.pixelsize * 2.0f,
                              min_ff(UI_SCALE_FAC / but->block->aspect * 6.0f, 20.0f));
-  float col_end[4], col_handle[4];
-  rgba_uchar_to_float(col_end, wcol->text);
-  rgba_uchar_to_float(col_handle, wcol->inner_sel);
-  col_end[3] = 1.0f;
-  col_handle[3] = inactive ? 0.4f : 1.0f;
 
-  immUniform4fv("color", col_end);
+  immUniform4fv("color", col_curve);
   immUniform1f("size", point);
   immBegin(GPU_PRIM_POINTS, 2);
   immVertex2f(pos, view.x(0.0f), view.y(0.0f));
   immVertex2f(pos, view.x(1.0f), view.y(1.0f));
   immEnd();
 
-  immUniform4fv("color", col_handle);
-  immUniform1f("size", point * 1.8f);
-  immBegin(GPU_PRIM_POINTS, 2);
-  immVertex2f(pos, view.x(v[0]), view.y(v[1]));
-  immVertex2f(pos, view.x(v[2]), view.y(v[3]));
-  immEnd();
+  const float sizes[2] = {point * 2.4f, point * 1.8f};
+  const float col_ring[4] = {col_back[0], col_back[1], col_back[2], 1.0f};
+  const float *colors[2] = {col_ring, col_accent};
+  for (int pass = 0; pass < 2; pass++) {
+    immUniform4fv("color", colors[pass]);
+    immUniform1f("size", sizes[pass]);
+    immBegin(GPU_PRIM_POINTS, 2);
+    immVertex2f(pos, view.x(v[0]), view.y(v[1]));
+    immVertex2f(pos, view.x(v[2]), view.y(v[3]));
+    immEnd();
+  }
 
   GPU_program_point_size(false);
   immUnbindProgram();

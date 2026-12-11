@@ -143,10 +143,12 @@ def _draw(curve):
     px = [0.0] * (size * size * 4)
     pad = 8
     span = size - 2 * pad
-    # Leave room for overshoot like the big graph (y from -0.25 to 1.25).
-    y_span = span / 1.5
-    y0 = pad + 0.25 * y_span
     x1, y1, x2, y2 = curve
+    # Zoom like the big graph, so both handles are always inside.
+    lo = min(0.0, y1, y2)
+    hi = max(1.0, y1, y2)
+    y_span = span / (hi - lo)
+    y0 = pad - lo * y_span
 
     def plot(x, y, color, radius):
         cx = pad + x * span

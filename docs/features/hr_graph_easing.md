@@ -10,7 +10,10 @@ Graph Editor › sidebar (N) › **Easing** tab:
 - A graph like CSS `cubic-bezier()`: a curve from bottom left to top right with two handles,
   **Out** (bottom left) and **In** (top right). Drag a handle; Ctrl snaps to steps of 0.05; Esc
   or right click while dragging puts it back. Handles may go above 1 and below 0 (overshoot,
-  anticipation); time stays inside 0–100 %. One undo step per drag.
+  anticipation); time stays inside 0–100 %. One undo step per drag. The graph always zooms so
+  both handles are visible (Magnus 2026-12-11); the zoom stands still while dragging and
+  catches up on release. Colors follow the theme: background like a slider track, curve in the
+  text color, handles in the slider fill color (blue by default).
 - Live: the graph shows the easing of the reference key (the first selected key on the active
   curve, else the first selected key), and every change goes straight onto **all selected keys
   on all visible curves**. Dragging one handle changes only that side on every selected key; the

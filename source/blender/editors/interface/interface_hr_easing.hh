@@ -35,6 +35,12 @@ int hr_easing_pick(const Button *but, float mx, float my, float r_offset[2]);
  */
 bool hr_easing_drag(Button *but, int handle, float mx, float my, const float offset[2], bool snap);
 
+/**
+ * The graph zooms so both handles are visible; `freeze` keeps the current zoom while a handle is
+ * dragged (true on press, false on release or cancel).
+ */
+void hr_easing_freeze(const Button *but, bool freeze);
+
 /** Read the four values; false if the property is not a float[4]. */
 bool hr_easing_get(const Button *but, float r_values[4]);
 /** Write the four values (no RNA update). */
