@@ -123,6 +123,7 @@ class NODE_PT_hr_node_snap(Panel):
         col = layout.column(align=True)
         col.label(text="Ctrl: snap to grid and guides", icon='INFO')
         col.label(text="Shift: move along X only")
+        col.label(text="Both stop at Node Layout spacing")
         if getattr(context.window_manager, "hr_straighten", None) is not None:
             col.label(text="Spacing: X/Y Spacing in Node Layout")
 

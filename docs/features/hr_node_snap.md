@@ -23,6 +23,12 @@ with G:
   and outputs).
 - Several selected nodes snap as one block (their outer bounds and center).
 - Shift + Ctrl: X lock plus grid and guides on X only (edges, centers, X Spacing).
+- Hard stop at Node Layout spacing (Magnus 2026-12-11): with Shift the block stops X Spacing
+  from a node at the same height; with Ctrl it never gets closer than X Spacing beside or
+  Y Spacing above/below any other node (frames excepted). It stays on the side it came from and
+  only jumps to the other side once the mouse is so far past that the block fits there with
+  spacing. Nodes already too close when the move starts are ignored until the block is free of
+  them. The stop wins over guides. Plain drag has no stop.
 - Nearest guide wins; on a tie a socket guide wins. Thin dashed lines (4 px dashes) in the
   theme's selected-node color (orange by default) at 50 % show what it snapped to, only while
   Ctrl is held.
@@ -66,6 +72,8 @@ on), straight links, and the same spacing as Clean Up.
 - Errors from the timer go to Brew Features › Copy Report.
 - Shift is read from the window's live key state (`eventstate->modifier`), so it also works when
   Shift was held before the move started.
+- The stop keeps state per move (`g_stop` in hr_node_snap.cc: start position, last offset, ignored
+  nodes); a new move is detected by a new TransInfo or start position.
 - Weak spots: guides use each node's bounds and socket positions from the last redraw, so a
   node that was never drawn (just added) only snaps to the grid in the first frame. Links to
   hidden sockets are skipped. Only translation (not R/S) uses it.

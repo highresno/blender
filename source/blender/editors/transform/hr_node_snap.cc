@@ -140,12 +140,151 @@ float2 link_to_location(const bNodeLink &link)
   return location;
 }
 
+/** Hard stop at Node Layout spacing (Shift: X Spacing; Ctrl: X and Y Spacing). */
+struct StopState {
+  const TransInfo *t = nullptr;
+  float2 iloc0 = float2(0.0f);
+  /* Block offset of the last update, to know which side of a node the block is on. */
+  float2 prev_offset = float2(0.0f);
+  /* Nodes already too close at the start; they stop nothing until the block is free of them. */
+  Set<const bNode *> ignored;
+};
+
+StopState g_stop;
+
+constexpr float STOP_EPS = 0.01f;
+
+bool rects_overlap(const rctf &a, const rctf &b)
+{
+  return a.xmin < b.xmax - STOP_EPS && a.xmax > b.xmin + STOP_EPS && a.ymin < b.ymax - STOP_EPS &&
+         a.ymax > b.ymin + STOP_EPS;
+}
+
+/** The area around a node the block may not enter. */
+rctf stop_zone(const rctf &o, const float spacing_x, const float spacing_y)
+{
+  rctf zone = o;
+  zone.xmin -= spacing_x;
+  zone.xmax += spacing_x;
+  zone.ymin -= spacing_y;
+  zone.ymax += spacing_y;
+  return zone;
+}
+
+rctf translated(rctf rect, const float2 &offset)
+{
+  BLI_rctf_translate(&rect, offset.x, offset.y);
+  return rect;
+}
+
+/** Other nodes that can stop or guide the block. */
+Vector<const bNode *> obstacle_nodes(const bNodeTree &ntree, const Set<const bNode *> &moved);
+
+/**
+ * Starts the stop state when a new move begins (the nodes already too close are ignored).
+ */
+void stop_state_ensure(const TransInfo *t,
+                       const float2 &iloc0,
+                       const Span<const bNode *> others,
+                       const rctf &block0,
+                       const float spacing_x,
+                       const float spacing_y)
+{
+  if (g_stop.t == t && math::distance(g_stop.iloc0, iloc0) < STOP_EPS) {
+    return;
+  }
+  g_stop.t = t;
+  g_stop.iloc0 = iloc0;
+  g_stop.prev_offset = float2(0.0f);
+  g_stop.ignored.clear();
+  for (const bNode *node : others) {
+    if (rects_overlap(block0, stop_zone(node->runtime->draw_bounds, spacing_x, spacing_y))) {
+      g_stop.ignored.add(node);
+    }
+  }
+}
+
+/**
+ * Keeps the block out of every other node's spacing zone, on the side it came from. The block
+ * only gets to the other side once it fits there completely. Returns the new offset.
+ */
+float2 apply_stops(const float2 offset,
+                   const Span<const bNode *> others,
+                   const rctf &block0,
+                   const float spacing_x,
+                   const float spacing_y,
+                   const bool stop_y)
+{
+  /* Ignored nodes count again once the block is free of them. */
+  const rctf candidate = translated(block0, offset);
+  Vector<const bNode *> freed;
+  for (const bNode *node : g_stop.ignored) {
+    if (!rects_overlap(candidate, stop_zone(node->runtime->draw_bounds, spacing_x, spacing_y))) {
+      freed.append(node);
+    }
+  }
+  for (const bNode *node : freed) {
+    g_stop.ignored.remove(node);
+  }
+
+  const rctf prev = translated(block0, g_stop.prev_offset);
+  float2 result = offset;
+  for (int pass = 0; pass < 4; pass++) {
+    bool changed = false;
+    for (const bNode *node : others) {
+      if (g_stop.ignored.contains(node)) {
+        continue;
+      }
+      /* Shift only stops sideways, against nodes at the same height. */
+      const rctf zone = stop_zone(
+          node->runtime->draw_bounds, spacing_x, stop_y ? spacing_y : 0.0f);
+      const rctf block = translated(block0, result);
+      if (!rects_overlap(block, zone)) {
+        continue;
+      }
+      if (prev.xmax <= zone.xmin + STOP_EPS) {
+        result.x -= block.xmax - zone.xmin;
+      }
+      else if (prev.xmin >= zone.xmax - STOP_EPS) {
+        result.x += zone.xmax - block.xmin;
+      }
+      else if (stop_y && prev.ymax <= zone.ymin + STOP_EPS) {
+        result.y -= block.ymax - zone.ymin;
+      }
+      else if (stop_y && prev.ymin >= zone.ymax - STOP_EPS) {
+        result.y += zone.ymax - block.ymin;
+      }
+      else {
+        continue;
+      }
+      changed = true;
+    }
+    if (!changed) {
+      break;
+    }
+  }
+  g_stop.prev_offset = result;
+  return result;
+}
+
 /** Shift held right now (also when it was already held as the move started). */
 bool shift_held(const TransInfo *t)
 {
   const wmWindow *win = t->context ? CTX_wm_window(t->context) : nullptr;
   return win && win->runtime && win->runtime->eventstate &&
          (win->runtime->eventstate->modifier & KM_SHIFT);
+}
+
+Vector<const bNode *> obstacle_nodes(const bNodeTree &ntree, const Set<const bNode *> &moved)
+{
+  Vector<const bNode *> nodes;
+  for (const bNode *node : ntree.all_nodes()) {
+    if (node->is_frame() || is_moved(node, moved) || !rect_is_usable(node->runtime->draw_bounds)) {
+      continue;
+    }
+    nodes.append(node);
+  }
+  return nodes;
 }
 
 }  // namespace
@@ -177,9 +316,6 @@ bool hr_node_snap_apply(TransInfo *t)
   }
   const bool ctrl = t->modifiers & MOD_SNAP_INVERT;
   const bool shift = shift_held(t);
-  if (!ctrl && !shift) {
-    return false;
-  }
 
   SpaceNode *snode = t->area->spacedata.first_as<SpaceNode>();
   bNodeTree *ntree = snode->edittree;
@@ -187,6 +323,51 @@ bool hr_node_snap_apply(TransInfo *t)
   if (!ntree || tc->data_len == 0) {
     return false;
   }
+  const float dpi_fac = UI_SCALE_FAC;
+  const float spacing_x = g_config.spacing_x * dpi_fac;
+  const float spacing_y = g_config.spacing_y * dpi_fac;
+
+  /* The moved nodes as one block, where they started. */
+  Set<const bNode *> moved;
+  rctf block0;
+  bool has_block = false;
+  for (const int i : IndexRange(tc->data_len)) {
+    const TransData &td = tc->data[i];
+    const bNode *node = static_cast<const bNode *>(td.extra);
+    moved.add(node);
+    rctf rect = node->runtime->draw_bounds;
+    if (!rect_is_usable(rect)) {
+      continue;
+    }
+    const float2 shift = float2(td.iloc) - float2(node->location) * dpi_fac;
+    BLI_rctf_translate(&rect, shift.x, shift.y);
+    if (has_block) {
+      BLI_rctf_union(&block0, &rect);
+    }
+    else {
+      block0 = rect;
+      has_block = true;
+    }
+  }
+  const Vector<const bNode *> others = obstacle_nodes(*ntree, moved);
+  const float2 iloc0 = float2(tc->data[0].iloc);
+  if (has_block) {
+    stop_state_ensure(t, iloc0, others, block0, spacing_x, spacing_y);
+  }
+
+  if (!ctrl && !shift) {
+    g_stop.prev_offset = float2(tc->data[0].loc) - iloc0;
+    return false;
+  }
+
+  /* Moves every node so the block's offset is `offset`. */
+  auto set_offset = [&](const float2 &from, const float2 &to) {
+    const float2 delta = to - from;
+    for (const int i : IndexRange(tc->data_len)) {
+      tc->data[i].loc[0] += delta.x;
+      tc->data[i].loc[1] += delta.y;
+    }
+  };
 
   /* Shift: move along X only (Y stays where it started). */
   if (shift) {
@@ -195,7 +376,6 @@ bool hr_node_snap_apply(TransInfo *t)
     }
   }
 
-  const float dpi_fac = UI_SCALE_FAC;
   const View2D &v2d = t->region->v2d;
 
   /* Grid, as Blender's own node grid snap (each node keeps its offset to the grid). */
@@ -217,38 +397,20 @@ bool hr_node_snap_apply(TransInfo *t)
                     math::round(raw_offset.x / grid_size.x) * grid_size.x;
       }
     }
+    if (has_block) {
+      const float2 offset = float2(tc->data[0].loc) - iloc0;
+      set_offset(offset, apply_stops(offset, others, block0, spacing_x, spacing_y, false));
+    }
     return true;
   }
 
-  /* The moved nodes as one block, at the unsnapped target. */
-  Set<const bNode *> moved;
-  rctf block;
-  bool has_block = false;
-  for (const int i : IndexRange(tc->data_len)) {
-    const TransData &td = tc->data[i];
-    const bNode *node = static_cast<const bNode *>(td.extra);
-    moved.add(node);
-    rctf rect = node->runtime->draw_bounds;
-    if (!rect_is_usable(rect)) {
-      continue;
-    }
-    const float2 shift = float2(td.loc) - float2(node->location) * dpi_fac;
-    BLI_rctf_translate(&rect, shift.x, shift.y);
-    if (has_block) {
-      BLI_rctf_union(&block, &rect);
-    }
-    else {
-      block = rect;
-      has_block = true;
-    }
-  }
+  /* The block at the unsnapped target. */
+  const rctf block = translated(block0, raw_offset);
 
   AxisSnap snap_x{g_config.distance_px * ui::view2d_pixel_size_get_x(&v2d)};
   AxisSnap snap_y{g_config.distance_px * ui::view2d_pixel_size_get_y(&v2d)};
 
   if (has_block) {
-    const float spacing_x = g_config.spacing_x * dpi_fac;
-    const float spacing_y = g_config.spacing_y * dpi_fac;
     const float bx[3] = {block.xmin, BLI_rctf_cent_x(&block), block.xmax};
     const float by[3] = {block.ymin, BLI_rctf_cent_y(&block), block.ymax};
 
@@ -346,12 +508,20 @@ bool hr_node_snap_apply(TransInfo *t)
     return true;
   }
 
+  /* The stop wins over guides; an axis moved by a stop shows no guide line. */
+  const float2 snapped_offset = float2(tc->data[0].loc) - iloc0;
+  const float2 stopped_offset = apply_stops(
+      snapped_offset, others, block0, spacing_x, spacing_y, !shift);
+  set_offset(snapped_offset, stopped_offset);
+  const bool stopped_x = std::abs(stopped_offset.x - snapped_offset.x) > STOP_EPS;
+  const bool stopped_y = std::abs(stopped_offset.y - snapped_offset.y) > STOP_EPS;
+
   /* Guide lines at the final position. */
   const float2 adjust = float2(tc->data[0].loc) - (float2(tc->data[0].iloc) + raw_offset);
   rctf final_block = block;
   BLI_rctf_translate(&final_block, adjust.x, adjust.y);
 
-  if (snap_x.found()) {
+  if (snap_x.found() && !stopped_x) {
     for (const Guide &g : snap_x.guides) {
       const rctf &o = g.other;
       if (g.kind == GuideKind::Align) {
@@ -367,7 +537,7 @@ bool hr_node_snap_apply(TransInfo *t)
       }
     }
   }
-  if (snap_y.found() && !shift) {
+  if (snap_y.found() && !shift && !stopped_y) {
     for (const Guide &g : snap_y.guides) {
       const rctf &o = g.other;
       if (g.kind == GuideKind::Align) {
