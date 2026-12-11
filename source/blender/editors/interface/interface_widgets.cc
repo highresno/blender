@@ -43,6 +43,7 @@
 #include "buttons/interface_label.hh"
 #include "buttons/interface_label_markdown.hh"
 #include "buttons/interface_textbox.hh"
+#include "interface_hr_easing.hh" /* fork: hr_graph_easing */
 #include "interface_intern.hh"
 
 #include "GPU_batch.hh"
@@ -6022,6 +6023,10 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
 
       case ButtonType::CurveProfile:
         draw_but_CURVEPROFILE(region, but, &tui->wcol_curve, rect);
+        break;
+
+      case ButtonType::HrEasing: /* fork: hr_graph_easing */
+        hr_easing_draw(region, but, &tui->wcol_curve, rect);
         break;
 
       case ButtonType::Progress:

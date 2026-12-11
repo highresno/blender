@@ -2325,6 +2325,12 @@ void RNA_api_ui_layout(StructRNA *srna)
   RNA_def_function_ui_description(func, "A profile path editor used for custom profiles");
   api_ui_item_rna_common(func);
 
+  /* fork: hr_graph_easing */
+  func = RNA_def_function(srna, "template_hr_easing", "template_hr_easing");
+  RNA_def_function_ui_description(
+      func, "Easing graph: a cubic-bezier with two draggable handles on a float[4] property");
+  api_ui_item_rna_common(func);
+
   func = RNA_def_function(srna, "template_color_ramp", "template_color_ramp");
   RNA_def_function_ui_description(func, "Item. A color ramp widget.");
   api_ui_item_rna_common(func);

@@ -577,6 +577,8 @@ enum class ButtonType : int8_t {
   Curve,
   /** Profile editing widget. */
   CurveProfile,
+  /** Easing graph on a float[4] cubic-bezier. */
+  HrEasing, /* fork: hr_graph_easing */
   ListBox,
   ListRow,
   HsvCircle,
@@ -2662,6 +2664,8 @@ void template_curve_mapping(Layout *layout,
  * This section is quite similar to #template_curve_mapping, but with reduced complexity.
  */
 void template_curve_profile(Layout *layout, PointerRNA *ptr, StringRefNull propname);
+/* fork: hr_graph_easing. Easing graph on a float[4] property. */
+void template_hr_easing(Layout *layout, PointerRNA *ptr, StringRefNull propname);
 /**
  * This template now follows User Preference for type - name is not correct anymore.
  */

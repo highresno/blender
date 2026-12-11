@@ -33,6 +33,9 @@ FEATURES = (
     Feature("hr_node_snap", "Node Snapping", True, "hr_node_snap",
             "Ctrl while moving nodes: grid plus guides to other nodes, spacing and straight links.",
             uses=("hr_node_straighten",)),
+    Feature("hr_graph_easing", "Graph Easing", True, "hr_graph_easing",
+            "Graph Editor sidebar › Easing: drag an easing curve onto selected keys, presets, "
+            "copy/paste easing."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}

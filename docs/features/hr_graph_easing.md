@@ -1,0 +1,105 @@
+# Graph Easing (`hr_graph_easing`)
+
+- Since: 2026-12-11
+- Switch: Preferences › Add-ons › Brew Features › Graph Easing
+- Package: `scripts/startup/hr_graph_easing/`
+- Depends on: nothing
+
+## What
+Graph Editor › sidebar (N) › **Easing** tab:
+- A graph like CSS `cubic-bezier()`: a curve from bottom left to top right with two handles,
+  **Out** (bottom left) and **In** (top right). Drag a handle; Ctrl snaps to steps of 0.05; Esc
+  or right click while dragging puts it back. Handles may go above 1 and below 0 (overshoot,
+  anticipation); time stays inside 0–100 %. One undo step per drag.
+- Live: the graph shows the easing of the reference key (the first selected key on the active
+  curve, else the first selected key), and every change goes straight onto **all selected keys
+  on all visible curves**. Dragging one handle changes only that side on every selected key; the
+  other side keeps its own value.
+- Per key, like After Effects: a selected key gets Out on its right handle (towards the next
+  key) and In on its left handle (from the previous key). Two selected neighbours get exactly
+  the curve between them; one key changes both sides around it; the first key has no In and the
+  last key no Out. Each segment is measured on its own (0..1 in time and value), so channels
+  with very different values get the same shape.
+- Touched keys get Free handles, and the segments they shape become Bezier (also the previous
+  key's segment when In is set).
+- Below the graph: the four numbers (`0.33, 0, 0.67, 1`) with a button that copies them as
+  text; **Out** and **In** sliders in % (how far the handle reaches in time, After Effects'
+  influence); **Copy** / **Paste** easing (also **Ctrl+Alt+C** / **Ctrl+Alt+V** in the Graph
+  Editor). Copy takes the reference key's Out and In; Paste puts both on the selected keys.
+- **Presets** subpanel: tiles with a small picture of the curve and the name. Click a tile's name
+  to put it on the selected keys; right-click it for Rename / Delete. **Save Preset** stores the
+  curve in the graph. Starts with Linear, Easy Ease, Ease In, Ease Out and Strong Ease.
+
+## Why
+Magnus wants easing as in motion design apps (grill session 2026-12-11, his screenshot): shape
+the ease with two handles, keep favourite curves as presets in every file, and copy one key's
+ease onto others. Decisions: per key (not per segment), a real C++ widget with draggable handles,
+live (no Apply button), own Easing tab, presets in the settings folder as tiles, dragging one
+handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, overshoot allowed,
+5 starter presets.
+
+## Files
+- Python: `scripts/startup/hr_graph_easing/__init__.py` (properties on `WindowManager.hr_graph_easing`, panel,
+  operators, keys, right-click menu entries), `easing.py` (reading and writing handles),
+  `presets.py` (JSON file, thumbnails).
+- C++ (own files):
+  - `source/blender/editors/interface/interface_hr_easing.hh` (declarations),
+  - `source/blender/editors/interface/templates/interface_template_hr_easing.cc` (drawing, handle math,
+    `template_hr_easing()`),
+  - `source/blender/editors/interface/interface_hr_easing_handler.inc` (mouse handling; included by
+    `interface_handlers.cc` because it needs that file's static helpers).
+- Upstream edits (`fork: hr_graph_easing`):
+  - `source/blender/editors/include/UI_interface_c.hh`: `ButtonType::HrEasing` (after `CurveProfile`, before
+    `SearchMenu` so it gets undo) and the declaration of `template_hr_easing()`.
+  - `source/blender/editors/interface/interface_handlers.cc`: `#include "interface_hr_easing_handler.inc"` above
+    `do_button()`, a `case` in `do_button()` calling `do_but_HR_EASING()`, and a `case` label
+    next to `ButtonType::Curve` in `apply_but()` (applies like a curve widget: RNA update, undo).
+  - `source/blender/editors/interface/interface_widgets.cc`: include of `interface_hr_easing.hh` and a `case` in
+    the button draw switch calling `hr_easing_draw()` with the curve widget theme colors.
+  - `source/blender/editors/interface/CMakeLists.txt`: the three new files.
+  - `source/blender/makesrna/intern/rna_ui_api.cc`: `UILayout.template_hr_easing(data, property)`.
+- Settings and data: presets in `<config>/hr_graph_easing.json` (`{"presets": [{"name",
+  "curve": [x1, y1, x2, y2]}]}`), each channel its own. The graph values live on the window
+  manager (not saved). Keyframes changed by it are saved in the .blend like any edit.
+- Touches other features: none. Adds two entries to Blender's button right-click menu
+  (`WM_MT_button_context.append`), shown only on preset tiles.
+
+## Commits
+`git log --grep "Feature: hr_graph_easing"`.
+
+## Debug
+- Runs when Graph Easing shows as on in Brew Features and the Graph Editor sidebar has an Easing
+  tab. "This build has no easing graph yet" in Brew Features: the Python is newer than the
+  build; update and restart.
+- Errors from the live update, sliders and undo timer go to Brew Features › Copy Report.
+- How live works: the panel's draw reads the reference key and writes it to
+  `WindowManager.hr_graph_easing.curve` without applying (a guard flag); the C++ widget writes
+  the property on every mouse move and applies it like a curve button, which runs the
+  property's update; the update compares with the last values to know which side moved and
+  calls `easing.apply()`.
+- Undo: window manager properties have no undo, so the widget sets `BUT_UNDO` itself (one step
+  per drag) and the Out/In sliders push one step 0.4 s after they stop (timer).
+- Weak spots: on a flat segment (both keys the same value) a handle cannot go up or down, so
+  the graph snaps the handle back to the line. Esc during a drag puts the reference key's old
+  values on all selected keys (not each key's own); use Ctrl+Z for that. With several keys
+  selected the graph shows only the reference key. Keys without a neighbour on a side are
+  skipped on that side. NLA time mapping is not an issue (only relative positions are used).
+- Not seen on screen when written (built in the cloud): look of the widget and tiles.
+- Switch off: the C++ button type and `UILayout.template_hr_easing` stay compiled in, but
+  nothing uses them, so Blender behaves as without the feature.
+
+## On sync
+Check that `ButtonType` in `UI_interface_c.hh` still has `CurveProfile` and `SearchMenu` (undo
+cut-off), that `do_button()` and `apply_but()` in `interface_handlers.cc` still switch on the
+type, that `button_activate_state()`, `numedit_apply()` and `window_to_block()` still exist with
+the same arguments (used by the `.inc`), that the draw switch in `interface_widgets.cc` still
+passes `tui->wcol_curve`, that `api_ui_item_rna_common()` still exists in `rna_ui_api.cc`, and
+that `context.editable_fcurves` / `active_editable_fcurve` still exist in the Graph Editor.
+
+## Remove
+Delete `scripts/startup/hr_graph_easing/`, the three own C++ files above, the
+`fork: hr_graph_easing` lines in `UI_interface_c.hh`, `interface_handlers.cc`,
+`interface_widgets.cc`, `CMakeLists.txt` and `rna_ui_api.cc` (or `git revert` the commits), the
+rows in `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, and this file. Delete
+`<config>/hr_graph_easing.json`. Keys already eased keep their Free handles in saved files
+(plain Blender data).

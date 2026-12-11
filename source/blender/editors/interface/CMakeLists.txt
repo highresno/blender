@@ -70,6 +70,7 @@ set(SRC
   templates/interface_template_constraint.cc
   templates/interface_template_curve_mapping.cc
   templates/interface_template_curve_profile.cc
+  templates/interface_template_hr_easing.cc  # fork: hr_graph_easing
   templates/interface_template_event.cc
   templates/interface_template_filepath.cc
   templates/interface_template_grease_pencil_layer_search.cc
@@ -119,6 +120,8 @@ set(SRC
   buttons/interface_textbox.hh
   eyedroppers/eyedropper_intern.hh
   templates/interface_templates_intern.hh
+  interface_hr_easing.hh  # fork: hr_graph_easing
+  interface_hr_easing_handler.inc  # fork: hr_graph_easing
   interface_intern.hh
   regions/interface_regions_intern.hh
   view2d/view2d_intern.hh

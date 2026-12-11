@@ -2517,6 +2517,7 @@ static void apply_but(
       apply_but_COLORBAND(C, but, data);
       break;
     case ButtonType::Curve:
+    case ButtonType::HrEasing: /* fork: hr_graph_easing */
       apply_but_CURVE(C, but, data);
       break;
     case ButtonType::CurveProfile:
@@ -9038,6 +9039,8 @@ static int do_but_TRACKPREVIEW(
   return WM_UI_HANDLER_CONTINUE;
 }
 
+#include "interface_hr_easing_handler.inc" /* fork: hr_graph_easing */
+
 static int do_button(bContext *C, Block *block, Button *but, const wmEvent *event)
 {
   HandleButtonData *data = but->active;
@@ -9257,6 +9260,9 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
       break;
     case ButtonType::CurveProfile:
       retval = do_but_CURVEPROFILE(C, block, but, data, event);
+      break;
+    case ButtonType::HrEasing: /* fork: hr_graph_easing */
+      retval = do_but_HR_EASING(C, block, but, data, event);
       break;
     case ButtonType::HsvCube:
       retval = do_but_HSVCUBE(C, block, but, data, event);
