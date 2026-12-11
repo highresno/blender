@@ -27,6 +27,7 @@ set(LIB
   bf_editor_space_console
   bf_editor_space_file
   bf_editor_space_graph
+  bf_editor_space_hr_layers  # fork: hr_paint_layers
   bf_editor_space_image
   bf_editor_space_info
   bf_editor_space_nla

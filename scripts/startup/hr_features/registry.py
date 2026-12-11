@@ -39,6 +39,9 @@ FEATURES = (
     Feature("hr_view_sync", "Workspace View Sync", True, "hr_view_sync",
             "Same 3D view, shading and overlays in every workspace; each workspace chooses what "
             "it syncs."),
+    Feature("hr_paint_layers", "Paint Layers", True, "hr_paint_layers",
+            "Layers editor (Editor Type menu): the active material's paint layers like Photoshop, "
+            "on top of Ucupaint (downloaded once, pinned version)."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}

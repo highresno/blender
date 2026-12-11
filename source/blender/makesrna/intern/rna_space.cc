@@ -115,6 +115,8 @@ const EnumPropertyItem rna_enum_space_type_items[] = {
      "Video Sequencer",
      "Non-linear editor for arranging and mixing scenes, video, audio, and effects"},
     {SPACE_CLIP, "CLIP_EDITOR", ICON_TRACKER, "Movie Clip Editor", "Motion tracking tools"},
+    /* fork: hr_paint_layers */
+    {SPACE_HR_LAYERS, "BREW_LAYERS", ICON_RENDERLAYERS, "Layers", "Paint layers of the active material"},
 
     /* Animation. */
     RNA_ENUM_ITEM_HEADING(N_("Animation"), nullptr),

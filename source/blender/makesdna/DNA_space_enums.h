@@ -1212,9 +1212,12 @@ enum eSpace_Type : char {
   SPACE_TOPBAR = 21,
   SPACE_STATUSBAR = 22,
   SPACE_SPREADSHEET = 23,
-  SPACE_PROJECT = 24
+  SPACE_PROJECT = 24,
+  /* fork: hr_paint_layers. Brew's Layers editor (editors/space_hr_layers). A high number so a
+   * new upstream editor never gets the same one. */
+  SPACE_HR_LAYERS = 64
 
-#define SPACE_TYPE_NUM (SPACE_PROJECT + 1)
+#define SPACE_TYPE_NUM (SPACE_HR_LAYERS + 1) /* fork: hr_paint_layers */
 };
 
 /* use for function args */

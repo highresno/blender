@@ -60,6 +60,8 @@
 
 namespace blender {
 
+void ED_spacetype_hr_layers(); /* fork: hr_paint_layers */
+
 void ED_spacetypes_init()
 {
   using namespace blender::ed;
@@ -84,6 +86,7 @@ void ED_spacetypes_init()
   ED_spacetype_userpref();
   ED_spacetype_clip();
   ED_spacetype_project();
+  ED_spacetype_hr_layers(); /* fork: hr_paint_layers */
   ED_spacetype_statusbar();
   ED_spacetype_topbar();
   spreadsheet::register_spacetype();
