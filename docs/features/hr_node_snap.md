@@ -21,7 +21,9 @@ with G:
 - Several selected nodes snap as one block (their outer bounds and center).
 - Nearest guide wins; on a tie a socket guide wins. Thin pink lines show what it snapped to,
   only while Ctrl is held.
-- Setting: Snap Distance in the feature's Brew Features row.
+- Setting: node editor sidebar › Tool › Node Snapping › Snap Distance (Magnus 2026-12-11:
+  settings where he works, not in Preferences; so this feature has no settings in its Brew
+  Features row).
 
 ## Why
 Magnus wants to line nodes up like in design apps (grill session 2026-12-11): plain drag stays
@@ -29,7 +31,7 @@ free, Ctrl gives grid + guides edge to edge (right corner on another node's righ
 on), straight links, and the same spacing as Clean Up.
 
 ## Files
-- Python: `scripts/startup/hr_node_snap/__init__.py` (switch, setting, timer that sends the
+- Python: `scripts/startup/hr_node_snap/__init__.py` (switch, Tool-tab panel with the setting, timer that sends the
   settings to C++ every 0.5 s when they change).
 - C++ (own files): `source/blender/editors/transform/hr_node_snap.cc`,
   `source/blender/editors/transform/hr_node_snap.hh`
@@ -37,7 +39,8 @@ on), straight links, and the same spacing as Clean Up.
 - Upstream edits (`fork: hr_node_snap`):
   - `source/blender/editors/transform/transform_convert_node.cc`: include, and first line of
     `node_snap_grid_apply()` returns when `hr_node_snap_apply()` snapped.
-  - `source/blender/editors/transform/transform.cc`: include, and `hr_node_snap_draw(t)` after `drawSnapping(t)`.
+  - `source/blender/editors/transform/transform.cc`: include, and `hr_node_snap_draw(t)` at the
+    top of `drawTransformView()`.
   - `source/blender/editors/transform/CMakeLists.txt`: the two new files.
   - `source/blender/makesrna/intern/rna_space_api.cc`: `SpaceNodeEditor.hr_snap_set(enabled, distance,
     spacing_x, spacing_y)` (no self, not saved).
@@ -49,7 +52,9 @@ on), straight links, and the same spacing as Clean Up.
 
 ## Debug
 - Runs when Node Snapping shows as on in Brew Features; Ctrl-drag a node near another and a
-  pink line appears.
+  pink line appears. Lines are hidden while the node editor's overlays are off.
+- Lines are drawn first in `drawTransformView()`, before Blender's overlay check, which is always
+  false for the node editor (first version drew after it and showed nothing).
 - "This build has no node snapping yet" in Brew Features: the Python is newer than the build;
   update and restart.
 - Errors from the timer go to Brew Features › Copy Report.
@@ -61,7 +66,7 @@ on), straight links, and the same spacing as Clean Up.
 
 ## On sync
 Check that `node_snap_grid_apply()` in `transform_convert_node.cc` still exists and is where node
-grid snapping happens, that `drawSnapping()` is still called from the transform view drawing in
+grid snapping happens, that `drawTransformView()` (POST_VIEW draw callback) still exists in
 `transform.cc`, that `MOD_SNAP_INVERT` is still what Ctrl sets during transform, and that
 `bNode::runtime->draw_bounds` and `bNodeSocket::runtime->location` are still view-space.
 

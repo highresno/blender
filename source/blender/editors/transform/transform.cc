@@ -1689,6 +1689,10 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
 {
   TransInfo *t = static_cast<TransInfo *>(arg);
 
+  if (region == t->region) { /* fork: hr_node_snap. Before the overlay check (none for nodes). */
+    hr_node_snap_draw(t);
+  }
+
   if (!transinfo_show_overlay(t, region)) {
     return;
   }
@@ -1711,7 +1715,6 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
   }
 
   drawSnapping(t);
-  hr_node_snap_draw(t); /* fork: hr_node_snap */
 
   if (region == t->region && t->mode_info && t->mode_info->draw_fn) {
     t->mode_info->draw_fn(t);

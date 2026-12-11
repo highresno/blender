@@ -12,7 +12,7 @@ import os
 
 import bpy
 from bpy.props import IntProperty, PointerProperty
-from bpy.types import PropertyGroup
+from bpy.types import Panel, PropertyGroup
 
 import hr_features
 
@@ -102,12 +102,27 @@ class HR_NodeSnapProps(PropertyGroup):
         get=_get_distance, set=_set_distance)
 
 
-def _draw_settings(layout, context):
-    props = context.window_manager.hr_node_snap
-    col = layout.column()
-    col.use_property_split = True
-    col.use_property_decorate = False
-    col.prop(props, "distance")
+class NODE_PT_hr_node_snap(Panel):
+    # Next to Node Layout in the sidebar's Tool tab (Magnus 2026-12-11: settings where he works).
+    bl_space_type = 'NODE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = "Tool"
+    bl_label = "Node Snapping"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.space_data.edit_tree is not None
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        layout.prop(context.window_manager.hr_node_snap, "distance")
+        col = layout.column(align=True)
+        col.label(text="Hold Ctrl while moving nodes", icon='INFO')
+        if getattr(context.window_manager, "hr_straighten", None) is not None:
+            col.label(text="Spacing: X/Y Spacing in Node Layout")
 
 
 def _register():
@@ -118,6 +133,7 @@ def _register():
         raise RuntimeError("This build has no node snapping yet: update and restart")
     bpy.utils.register_class(HR_NodeSnapProps)
     bpy.types.WindowManager.hr_node_snap = PointerProperty(type=HR_NodeSnapProps)
+    bpy.utils.register_class(NODE_PT_hr_node_snap)
     # The spacing comes from Node Layout, which may register after this package.
     bpy.app.timers.register(_tick, first_interval=0.0, persistent=True)
 
@@ -129,11 +145,12 @@ def _unregister():
     if hasattr(bpy.types.SpaceNodeEditor, "hr_snap_set"):
         bpy.types.SpaceNodeEditor.hr_snap_set(enabled=False)
     _last_sent = None
+    if "bl_rna" in NODE_PT_hr_node_snap.__dict__:
+        bpy.utils.unregister_class(NODE_PT_hr_node_snap)
     if hasattr(bpy.types.WindowManager, "hr_node_snap"):
         del bpy.types.WindowManager.hr_node_snap
     if "bl_rna" in HR_NodeSnapProps.__dict__:
         bpy.utils.unregister_class(HR_NodeSnapProps)
 
 
-register, unregister = hr_features.gate("hr_node_snap", _register, _unregister,
-                                        draw_settings=_draw_settings)
+register, unregister = hr_features.gate("hr_node_snap", _register, _unregister)

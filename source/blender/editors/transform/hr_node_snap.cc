@@ -357,6 +357,10 @@ void hr_node_snap_draw(const TransInfo *t)
   {
     return;
   }
+  const SpaceNode *snode = t->area->spacedata.first_as<SpaceNode>();
+  if (!(snode->overlay.flag & SN_OVERLAY_SHOW_OVERLAYS)) {
+    return;
+  }
   const View2D &v2d = t->region->v2d;
   const float half_x = 0.75f * ui::view2d_pixel_size_get_x(&v2d);
   const float half_y = 0.75f * ui::view2d_pixel_size_get_y(&v2d);
