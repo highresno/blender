@@ -8,7 +8,8 @@
 - Depends on: nothing. How it works for Magnus is also described in `FORK.md` › Updates.
 
 ## What
-A round button at the right end of the top bar opens the Updates popover: Stable (`main`) /
+A round button at the right end of the status bar (after the version text, which it pushes left;
+in the top bar only when the status bar is hidden) opens the Updates popover: Stable (`main`) /
 Experimental (`experimental`), what is new, "Update and restart", "Update automatically", and a
 collapsed "Update history". Updating fetches the branch, builds only what changed on Magnus's PC
 (`make.bat ninja sccache`, incremental), starts the new build once in the background as a quick
@@ -41,6 +42,10 @@ Blender only rebuilds a popover when the mouse moves over it, and Python cannot 
 pop-up that may already be closed. The popover remembers `context.region_popup` when it draws;
 the timer passes it to `Screen.hr_tag_refresh_popup(region)` (C++), which refreshes it only if it
 is still one of the screen's open pop-ups, then forgets it until the next draw.
+
+Since 2026-12-11 (Magnus) the button and its status text sit in the status bar, bottom right,
+after Blender's version text, so they no longer push Scene / View Layer in the top bar. Both are
+appended in Python (`draw_statusbar`, `draw_topbar`); no upstream file changed.
 
 ## Why
 Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is pushed,
@@ -77,7 +82,8 @@ scripts/startup/hr_update`).
   Switch off: nothing; without the Python caller the C++ function is never called.
 
 ## On sync
-Nothing to merge. Check that `TOPBAR_HT_upper_bar` still exists (the button is appended to it),
+Nothing to merge. Check that `STATUSBAR_HT_header` and `TOPBAR_HT_upper_bar` still exist (the button
+is appended to both; the top bar only draws it when the status bar is hidden),
 that `make.bat` still accepts `ninja sccache <vs> builddir <dir>` and `update`, that the build
 still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
 folder. If upstream ships its own updater, keep it switched off. If upstream reworks

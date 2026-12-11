@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Magnus's update system: the round button at the right end of the top bar and its Updates
+# fork: Magnus's update system: the round button at the right end of the status bar (after the
+# version text; in the top bar when the status bar is hidden) and its Updates
 # popover (Stable / Experimental, local incremental build, rollback, Update history).
 # Active only when Blender was started by the launcher (`hr.ps1`, which sets BLENDER_HR_HOME).
 # See FORK.md and UPSTREAM.md › Local changes › Own update system.
@@ -141,7 +142,7 @@ def _load_icons():
 
 def _tone():
     try:
-        c = bpy.context.preferences.themes[0].topbar.space.header
+        c = bpy.context.preferences.themes[0].statusbar.space.header
         lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
     except (AttributeError, IndexError):
         lum = 0.0
@@ -377,7 +378,7 @@ def helper_started():
         return
     S.approved_save = False
     S.ready = None
-    S.restart_at = time.time() + 0.3  # let the top bar show "Restarting" first
+    S.restart_at = time.time() + 0.3  # let the status bar show "Restarting" first
 
 
 def do_restart():
@@ -520,7 +521,7 @@ def tick():
         S.redraw = False
         for win in bpy.context.window_manager.windows:
             for area in win.screen.areas:
-                if area.type == 'TOPBAR':
+                if area.type in {'STATUSBAR', 'TOPBAR'}:
                     area.tag_redraw()
         refresh_popover()
     return TICK
@@ -898,10 +899,19 @@ def _wrap(text, width):
 # ---------------------------------------------------------------------------
 # Top bar: the round button, with a short note or the progress left of it
 
+def draw_statusbar(self, context):
+    # Appended to the status bar, so it comes after the version text and pushes it left.
+    if context.screen.show_statusbar:
+        draw_button(self.layout)
+
+
 def draw_topbar(self, context):
-    if context.region.alignment != 'RIGHT':
-        return
-    layout = self.layout
+    # Fallback for a window whose status bar is hidden.
+    if context.region.alignment == 'RIGHT' and not context.screen.show_statusbar:
+        draw_button(self.layout)
+
+
+def draw_button(layout):
     t = S.toast
     if S.job is not None:
         pr = S.job.progress
@@ -941,6 +951,7 @@ def register():
     _load_icons()
     reload_state()
     S.selected = S.state.get("selected") or installed_channel()
+    bpy.types.STATUSBAR_HT_header.append(draw_statusbar)
     bpy.types.TOPBAR_HT_upper_bar.append(draw_topbar)
     bpy.app.timers.register(tick, first_interval=1.0, persistent=True)
 
@@ -951,6 +962,7 @@ def unregister():
     global _previews
     if bpy.app.timers.is_registered(tick):
         bpy.app.timers.unregister(tick)
+    bpy.types.STATUSBAR_HT_header.remove(draw_statusbar)
     bpy.types.TOPBAR_HT_upper_bar.remove(draw_topbar)
     del bpy.types.WindowManager.hr_update
     for cls in reversed(classes):

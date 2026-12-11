@@ -40,11 +40,11 @@ project, not for this repository. Here:
 
 ## Updates: the round button (Stable and Experimental)
 
-The round button at the right end of the top bar opens the Updates popover. Two channels:
+The round button at the right end of the status bar (bottom right, after the version text) opens the Updates popover. Two channels:
 
 - **Stable** follows `main`. **Experimental** follows `experimental`, where all AI work lands.
 - Experimental checks every 15 seconds (`git ls-remote`, no API quota), Stable at start and every
-  6 hours. A new change shows a dot on the button and a short note in the top bar.
+  6 hours. A new change shows a dot on the button and a short note next to it.
 - **Update and restart** builds on this PC: fetch the branch into the update checkout, refresh the
   precompiled libraries only if they changed (`make update`), build only what changed
   (`make ninja sccache`, incremental), start the new build once in the background as a quick test,
@@ -61,7 +61,7 @@ The round button at the right end of the top bar opens the Updates popover. Two 
   settings, shortcuts or file associations. Experimental never writes to Stable's settings.
 - "Update history" at the bottom of the popover lists every installed update.
 
-Code: `scripts/startup/hr_update/` (engine, popover, top bar button; Python, active only when
+Code: `scripts/startup/hr_update/` (engine, popover, status bar button; Python, active only when
 started by the launcher, i.e. when `BLENDER_HR_HOME` is set), `scripts/fork/hr.ps1` (launcher and
 swap helper), `scripts/fork/setup.ps1` (one-time setup).
 
