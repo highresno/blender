@@ -382,7 +382,7 @@ def _register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.WindowManager.hr_graph_easing = PointerProperty(type=HR_GraphEasingProps)
-    bpy.types.WM_MT_button_context.append(_button_context_menu)
+    bpy.types.UI_MT_button_context_menu.append(_button_context_menu)
     kc = bpy.context.window_manager.keyconfigs.addon
     if kc:
         km = kc.keymaps.new(name="Graph Editor", space_type='GRAPH_EDITOR')
@@ -404,7 +404,7 @@ def _unregister():
     if bpy.app.timers.is_registered(_undo_tick):
         bpy.app.timers.unregister(_undo_tick)
     try:
-        bpy.types.WM_MT_button_context.remove(_button_context_menu)
+        bpy.types.UI_MT_button_context_menu.remove(_button_context_menu)
     except (AttributeError, ValueError):
         pass
     if hasattr(bpy.types.WindowManager, "hr_graph_easing"):

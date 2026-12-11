@@ -62,7 +62,7 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   "curve": [x1, y1, x2, y2]}]}`), each channel its own. The graph values live on the window
   manager (not saved). Keyframes changed by it are saved in the .blend like any edit.
 - Touches other features: none. Adds two entries to Blender's button right-click menu
-  (`WM_MT_button_context.append`), shown only on preset tiles.
+  (`UI_MT_button_context_menu.append`), shown only on preset tiles.
 
 ## Commits
 `git log --grep "Feature: hr_graph_easing"`.
