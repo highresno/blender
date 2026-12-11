@@ -22,7 +22,7 @@ import bpy
 from bpy.props import BoolProperty, StringProperty
 from bpy.types import Operator, PropertyGroup
 
-from .registry import BY_ID, ENV_OFF, FEATURES, doc_path
+from .registry import BY_ID, ENV_OFF, FEATURES, doc_path, used_by
 
 _GATES = {}  # id -> (register_fn, unregister_fn)
 _DRAW = {}  # id -> draw_settings(layout, context)
@@ -246,6 +246,11 @@ def _draw_row(layout, context, props, feature):
         return
     col = box.column()
     col.label(text=feature.summary)
+    if feature.uses:
+        col.label(text="Uses: " + ", ".join(BY_ID[i].name for i in feature.uses), icon='LINKED')
+    users = used_by(feature.id)
+    if users:
+        col.label(text="Used by: " + ", ".join(f.name for f in users), icon='LINKED')
     draw = _DRAW.get(feature.id)
     if draw is not None and feature.id in _running:
         settings = col.column()

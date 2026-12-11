@@ -9,7 +9,8 @@
 Brew Features sits at the top of Preferences › Add-ons, above Blender's add-on list. Each
 feature is a collapsed row: arrow, switch (or a lock for always-on features), name and state (On,
 Off, Off for this session, Failed to start, Always on). Expanded, a row shows one line on what the
-feature does, its settings (only while it is on) and Copy Report. The switch turns the whole
+feature does, which features it uses or is used by ("Uses: Preview Active", "Used by:
+Node Previews"), its settings (only while it is on) and Copy Report. The switch turns the whole
 feature on or off at once and is remembered. A feature that raises an error while starting is
 switched off for the session and shows "Failed to start" and the last error line. Copy Report
 (per feature, or "Copy Report for All" below the list) copies the Blender version, commit, every
@@ -45,7 +46,9 @@ time. See docs/decisions/0001-features-are-registered.md.
   unknown id.
 - Errors inside timers and handlers only show if the feature calls
   `hr_features.report_error("<id>")` in its `except` block.
-- `check_features.py` checks, besides registry and docs: every `fork:` marker in an upstream file
+- `check_features.py` checks, besides registry and docs: the name in `registry.py` is the doc's
+  title and the glossary's UI name (so "remove <name>" finds one feature); `uses` in `registry.py`
+  matches the doc's "Depends on" line, and the used feature's Remove section names the user; every `fork:` marker in an upstream file
   names a registered id and that feature's doc names the file; and every file outside our own
   folders that one of our commits changed has a marker. "Our commits" are all but the root and
   the release syncs (subject contains "from the official release", UPSTREAM.md › How to sync), so

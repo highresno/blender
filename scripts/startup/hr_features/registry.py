@@ -9,7 +9,10 @@ from collections import namedtuple
 # name: the name Magnus sees (Preferences › Add-ons › Brew Features).
 # switch: True if it can be turned off in Preferences; False for features that must always run.
 # package: the Python package in scripts/startup/, or None (docs/tooling only).
-Feature = namedtuple("Feature", "id name switch package summary")
+# uses: ids of other features whose code this one needs (its doc's "Depends on" line). Before
+#     removing a feature, remove these users too or move the shared parts to them (see the used
+#     feature's Remove section). Checked by scripts/fork/check_features.py.
+Feature = namedtuple("Feature", "id name switch package summary uses", defaults=((),))
 
 FEATURES = (
     Feature("fork_tooling", "Fork Tooling", False, None,
@@ -25,10 +28,16 @@ FEATURES = (
     Feature("hr_node_preview", "Preview Active", True, "hr_node_preview",
             "Alt+V shows the active node's result in the viewport."),
     Feature("hr_node_thumbnails", "Node Previews", True, "hr_node_thumbnails",
-            "Alt+H shows each node's result above it (picture or value)."),
+            "Alt+H shows each node's result above it (picture or value).",
+            uses=("hr_node_preview",)),
 )
 
 BY_ID = {f.id: f for f in FEATURES}
+
+
+def used_by(feature_id):
+    """The features that need this one's code."""
+    return [f for f in FEATURES if feature_id in f.uses]
 
 # Environment variable that turns features off for one session without saving:
 # "all" or a comma-separated list of ids (e.g. "hr_naming,hr_node_preview").

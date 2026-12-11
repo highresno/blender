@@ -185,6 +185,36 @@ def check():
             problems.append("{}: changed by our commits ({}) but has no 'fork: <id>' marker".format(
                 path, ", ".join(commits_touching(path))))
 
+    # The name Magnus sees in Brew Features is the doc title and the glossary's UI name, so
+    # "remove <name>" leads to exactly one feature.
+    glossary = read("GLOSSARY.md") or ""
+    for f in reg.FEATURES:
+        if f.id in docs and docs[f.id].splitlines()[:1] != ["# {} (`{}`)".format(f.name, f.id)]:
+            problems.append("{}: first line must be '# {} (`{}`)' (name from registry.py)".format(
+                reg.doc_path(f.id), f.name, f.id))
+        rows = re.findall(r"^\|\s*([^|]*?)\s*\|\s*`{}`\s*\|".format(re.escape(f.id)), glossary, re.M)
+        if rows and f.name not in rows:
+            problems.append("GLOSSARY.md: row for `{}` must have UI name '{}' (registry.py), "
+                            "found '{}'".format(f.id, f.name, rows[0]))
+
+    # Dependencies between features (registry.py `uses`) match the docs, so removing one feature
+    # shows which others need its code.
+    for f in reg.FEATURES:
+        for used in f.uses:
+            if used not in ids or used == f.id:
+                problems.append("{}: uses unknown feature '{}' (registry.py)".format(f.id, used))
+                continue
+            remove = docs.get(used, "").partition("## Remove")[2]
+            if "`{}`".format(f.id) not in remove and f.id not in remove:
+                problems.append("{}: its Remove section must say what happens to `{}`, which uses "
+                                "it".format(reg.doc_path(used), f.id))
+        m = re.search(r"^- Depends on:(.*(?:\n  .*)*)", docs.get(f.id, ""), re.M)
+        named = set(re.findall(r"`(hr_\w+|fork_tooling)`", m.group(1))) if m else set()
+        named.discard("hr_features")  # every switchable feature depends on it
+        if named != set(f.uses):
+            problems.append("{}: '- Depends on:' names {} but registry.py uses={}".format(
+                reg.doc_path(f.id), sorted(named) or "nothing", sorted(f.uses) or "()"))
+
     for rel in ("UPSTREAM.md", "GLOSSARY.md"):
         text = read(rel) or ""
         for f in reg.FEATURES:
