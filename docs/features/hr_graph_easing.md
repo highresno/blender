@@ -70,7 +70,8 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
 ## Debug
 - Runs when Graph Easing shows as on in Brew Features and the Graph Editor sidebar has an Easing
   tab. "This build has no easing graph yet" in Brew Features: the Python is newer than the
-  build; update and restart.
+  build; update and restart. The check asks `UILayout.bl_rna.functions` (a first version used
+  `hasattr(bpy.types.UILayout, ...)`, which is always False for layout functions).
 - Errors from the live update, sliders and undo timer go to Brew Features › Copy Report.
 - How live works: the panel's draw reads the reference key and writes it to
   `WindowManager.hr_graph_easing.curve` without applying (a guard flag); the C++ widget writes

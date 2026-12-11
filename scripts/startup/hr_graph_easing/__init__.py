@@ -375,7 +375,9 @@ def _register():
     global _last, _clipboard
     _last = None
     _clipboard = None
-    if not hasattr(bpy.types.UILayout, "template_hr_easing"):
+    # UILayout's functions are only reachable on an instance, so ask RNA (hasattr on the class
+    # is always False, which first made the feature fail on a build that had it).
+    if "template_hr_easing" not in bpy.types.UILayout.bl_rna.functions:
         raise RuntimeError("This build has no easing graph yet: update and restart")
     for cls in classes:
         bpy.utils.register_class(cls)
