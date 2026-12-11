@@ -54,6 +54,8 @@
 #include "transform_orientations.hh"
 #include "transform_snap.hh"
 
+#include "hr_node_snap.hh" /* fork: hr_node_snap */
+
 /* Disabling, since when you type you know what you are doing,
  * and being able to set it to zero is handy. */
 // #define USE_NUM_NO_ZERO.
@@ -1709,6 +1711,7 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
   }
 
   drawSnapping(t);
+  hr_node_snap_draw(t); /* fork: hr_node_snap */
 
   if (region == t->region && t->mode_info && t->mode_info->draw_fn) {
     t->mode_info->draw_fn(t);

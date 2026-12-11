@@ -28,6 +28,19 @@
 
 #  include "WM_api.hh"
 
+/* fork: hr_node_snap. Defined in editors/transform/hr_node_snap.cc. */
+namespace blender::ed::transform {
+void hr_node_snap_set(bool enabled, float distance_px, float spacing_x, float spacing_y);
+}
+
+static void rna_SpaceNodeEditor_hr_snap_set(bool enabled,
+                                            float distance,
+                                            float spacing_x,
+                                            float spacing_y)
+{
+  blender::ed::transform::hr_node_snap_set(enabled, distance, spacing_x, spacing_y);
+}
+
 namespace blender {
 
 int rna_object_type_visibility_icon_get_common(int object_type_exclude_viewport,
@@ -125,6 +138,17 @@ void RNA_api_space_node(StructRNA *srna)
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
   parm = RNA_def_int(func, "y", 0, INT_MIN, INT_MAX, "y", "Region y coordinate", -10000, 10000);
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+
+  /* fork: hr_node_snap. Turns Ctrl snapping (grid + guides) on or off; not saved. */
+  func = RNA_def_function(srna, "hr_snap_set", "rna_SpaceNodeEditor_hr_snap_set");
+  RNA_def_function_ui_description(func, "Brew: Ctrl snapping of moved nodes (grid and guides)");
+  RNA_def_function_flag(func, FUNC_NO_SELF);
+  parm = RNA_def_boolean(func, "enabled", false, "Enabled", "");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_float(
+      func, "distance", 8.0f, 0.0f, 100.0f, "Distance", "Snap distance in pixels", 0.0f, 100.0f);
+  RNA_def_float(func, "spacing_x", 40.0f, 0.0f, 10000.0f, "X Spacing", "", 0.0f, 1000.0f);
+  RNA_def_float(func, "spacing_y", 20.0f, 0.0f, 10000.0f, "Y Spacing", "", 0.0f, 1000.0f);
 }
 
 void RNA_api_space_text(StructRNA *srna)

@@ -68,6 +68,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Node Layout | `hr_node_straighten` | `source/blender/makesrna/intern/rna_nodetree.cc` |
 | Preview Active | `hr_node_preview` | `scripts/startup/bl_ui/space_node.py`, `blenkernel/intern/node.cc`, `editors/space_node/node_draw.cc`, `editors/space_node/node_socket_tooltip.cc`, `makesrna/intern/rna_node_socket.cc`, `nodes/shader/node_shader_tree.cc` |
 | Node Previews | `hr_node_thumbnails` | none (uses `NodeSocket.hr_inspect_value()` of `hr_node_preview`) |
+| Node Snapping | `hr_node_snap` | `source/blender/editors/transform/transform.cc`, `editors/transform/transform_convert_node.cc`, `editors/transform/CMakeLists.txt`, `makesrna/intern/rna_space_api.cc` (logic in own files `editors/transform/hr_node_snap.cc/.hh`) |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
 

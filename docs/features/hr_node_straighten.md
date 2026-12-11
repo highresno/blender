@@ -103,3 +103,6 @@ Delete `scripts/startup/hr_node_straighten/`, delete the two fork blocks in `rna
 `git revert` the commit above), remove the row in `hr_features/registry.py`, `GLOSSARY.md` and
 `UPSTREAM.md`, delete `<config>/hr_node_straighten.json`, and delete this file. The `hr_preview`
 check in `_is_layout_node()` goes with it.
+`hr_node_snap` (Node Snapping) reads X/Y Spacing from `WindowManager.hr_straighten`; without
+Node Layout it falls back to 40 / 20 px, so it can stay. Update its doc's Depends on line and
+`uses` in `registry.py`.

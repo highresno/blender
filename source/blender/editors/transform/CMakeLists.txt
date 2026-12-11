@@ -95,6 +95,7 @@ set(SRC
   transform_snap_object_lattice.cc
   transform_snap_object_mesh.cc
   transform_snap_sequencer.cc
+  hr_node_snap.cc # fork: hr_node_snap
 
   transform.hh
   transform_constraints.hh
@@ -105,6 +106,7 @@ set(SRC
   transform_orientations.hh
   transform_snap.hh
   transform_snap_object.hh
+  hr_node_snap.hh # fork: hr_node_snap
 )
 
 set(LIB

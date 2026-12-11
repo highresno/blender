@@ -30,6 +30,9 @@ FEATURES = (
     Feature("hr_node_thumbnails", "Node Previews", True, "hr_node_thumbnails",
             "Alt+H shows each node's result above it (picture or value).",
             uses=("hr_node_preview",)),
+    Feature("hr_node_snap", "Node Snapping", True, "hr_node_snap",
+            "Ctrl while moving nodes: grid plus guides to other nodes, spacing and straight links.",
+            uses=("hr_node_straighten",)),
 )
 
 BY_ID = {f.id: f for f in FEATURES}

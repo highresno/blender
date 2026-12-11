@@ -1,0 +1,74 @@
+# Node Snapping (`hr_node_snap`)
+
+- Since: 2026-12-11
+- Switch: Preferences › Add-ons › Brew Features › Node Snapping
+- Package: `scripts/startup/hr_node_snap/`
+- Depends on: `hr_node_straighten` (reads its X/Y Spacing from `WindowManager.hr_straighten`;
+  falls back to 40 / 20 px when Node Layout is off or removed)
+
+## What
+In every node editor (Geometry Nodes, Shader, Compositor...), when moving nodes by dragging or
+with G:
+- Plain move is Blender's own: free, or on the grid when the magnet in the header is on. Shift is
+  Blender's precision.
+- Holding Ctrl snaps to the grid and to guides, also when the magnet is on (Ctrl no longer turns
+  snapping off). A guide wins on an axis when it is within Snap Distance (8 screen pixels by
+  default); otherwise that axis snaps to the grid.
+- Guides: left/center/right and top/center/bottom of every other visible node (not frames, not
+  the moved ones); Node Layout's X Spacing beside and Y Spacing above/below a node the block
+  overlaps; and socket height, so a link between a moved and an unmoved node is straight (inputs
+  and outputs).
+- Several selected nodes snap as one block (their outer bounds and center).
+- Nearest guide wins; on a tie a socket guide wins. Thin pink lines show what it snapped to,
+  only while Ctrl is held.
+- Setting: Snap Distance in the feature's Brew Features row.
+
+## Why
+Magnus wants to line nodes up like in design apps (grill session 2026-12-11): plain drag stays
+free, Ctrl gives grid + guides edge to edge (right corner on another node's right corner, and so
+on), straight links, and the same spacing as Clean Up.
+
+## Files
+- Python: `scripts/startup/hr_node_snap/__init__.py` (switch, setting, timer that sends the
+  settings to C++ every 0.5 s when they change).
+- C++ (own files): `source/blender/editors/transform/hr_node_snap.cc`,
+  `source/blender/editors/transform/hr_node_snap.hh`
+  (state, snapping, guide drawing).
+- Upstream edits (`fork: hr_node_snap`):
+  - `source/blender/editors/transform/transform_convert_node.cc`: include, and first line of
+    `node_snap_grid_apply()` returns when `hr_node_snap_apply()` snapped.
+  - `source/blender/editors/transform/transform.cc`: include, and `hr_node_snap_draw(t)` after `drawSnapping(t)`.
+  - `source/blender/editors/transform/CMakeLists.txt`: the two new files.
+  - `source/blender/makesrna/intern/rna_space_api.cc`: `SpaceNodeEditor.hr_snap_set(enabled, distance,
+    spacing_x, spacing_y)` (no self, not saved).
+- Settings and data: `<config>/hr_node_snap.json` (`{"distance": 8}`). Nothing in .blend files.
+- Touches other features: none (reads `WindowManager.hr_straighten` of `hr_node_straighten`).
+
+## Commits
+`git log --grep "Feature: hr_node_snap"`.
+
+## Debug
+- Runs when Node Snapping shows as on in Brew Features; Ctrl-drag a node near another and a
+  pink line appears.
+- "This build has no node snapping yet" in Brew Features: the Python is newer than the build;
+  update and restart.
+- Errors from the timer go to Brew Features › Copy Report.
+- Weak spots: guides use each node's bounds and socket positions from the last redraw, so a
+  node that was never drawn (just added) only snaps to the grid in the first frame. Links to
+  hidden sockets are skipped. Only translation (not R/S) uses it.
+- Switch off: the C++ stays compiled in but is off (`hr_snap_set(enabled=False)`, also its default
+  at start), so Ctrl behaves exactly as in Blender.
+
+## On sync
+Check that `node_snap_grid_apply()` in `transform_convert_node.cc` still exists and is where node
+grid snapping happens, that `drawSnapping()` is still called from the transform view drawing in
+`transform.cc`, that `MOD_SNAP_INVERT` is still what Ctrl sets during transform, and that
+`bNode::runtime->draw_bounds` and `bNodeSocket::runtime->location` are still view-space.
+
+## Remove
+Delete `scripts/startup/hr_node_snap/`, `source/blender/editors/transform/hr_node_snap.cc` and
+`.hh`, the `fork: hr_node_snap` lines in `transform.cc`, `transform_convert_node.cc`,
+`CMakeLists.txt` and `rna_space_api.cc` (or `git revert` the commits), the rows in
+`hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, the hr_node_snap note in
+`docs/features/hr_node_straighten.md` › Remove, and this file. Delete
+`<config>/hr_node_snap.json`. Nothing is stored in .blend files.

@@ -30,6 +30,8 @@
 #include "transform_convert.hh"
 #include "transform_snap.hh"
 
+#include "hr_node_snap.hh" /* fork: hr_node_snap */
+
 #include "WM_api.hh"
 
 namespace blender::ed::transform {
@@ -206,6 +208,9 @@ static void createTransNodeData(bContext * /*C*/, TransInfo *t)
 
 static void node_snap_grid_apply(TransInfo *t)
 {
+  if (hr_node_snap_apply(t)) { /* fork: hr_node_snap. Ctrl = grid + guides. */
+    return;
+  }
   if (!(transform_snap_is_active(t) &&
         (t->tsnap.mode & (SCE_SNAP_TO_INCREMENT | SCE_SNAP_TO_GRID))))
   {
