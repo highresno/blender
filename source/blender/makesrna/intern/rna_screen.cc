@@ -414,6 +414,23 @@ static void rna_Region_tag_refresh_ui(ARegion *region, ReportList *reports)
   ED_region_tag_refresh_ui(region);
 }
 
+/* fork: hr_update. Rebuild a pop-up (e.g. the open Updates popover) if it is still open.
+ * `region` may already be freed: it is only compared, never read, unless it is found. */
+static bool rna_Screen_hr_tag_refresh_popup(bScreen *screen, ARegion *region)
+{
+  for (ARegion &region_iter : screen->regionbase) {
+    if (&region_iter == region) {
+      if (region->regiontype != RGN_TYPE_TEMPORARY) {
+        return false;
+      }
+      ED_region_tag_refresh_ui(region);
+      ED_region_tag_redraw(region);
+      return true;
+    }
+  }
+  return false;
+}
+
 static void rna_Region_search_filter_get(PointerRNA *ptr, char *value)
 {
   ARegion *region = static_cast<ARegion *>(ptr->data);
@@ -853,6 +870,14 @@ static void rna_def_screen(BlenderRNA *brna)
   RNA_def_property_boolean_sdna(prop, nullptr, "redraws_flag", TIME_SPREADSHEETS);
   RNA_def_property_ui_text(prop, "Spreadsheet Editors", "");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_TIME, "rna_Screen_redraw_update");
+
+  /* fork: hr_update */
+  func = RNA_def_function(srna, "hr_tag_refresh_popup", "rna_Screen_hr_tag_refresh_popup");
+  RNA_def_function_ui_description(
+      func, "Rebuild a pop-up of this screen if it is still open (Blender Brew)");
+  parm = RNA_def_pointer(func, "region", "Region", "", "Pop-up region (context.region_popup)");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_function_return(func, RNA_def_boolean(func, "found", false, "", "The pop-up is open"));
 }
 
 void RNA_def_screen(BlenderRNA *brna)

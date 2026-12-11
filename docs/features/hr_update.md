@@ -36,6 +36,12 @@ nothing started it again. Now it starts with `CREATE_NO_WINDOW`, its output goes
 `logs\swap-helper.log`, and Blender quits only after the helper writes `swap.ready` (Blender's
 pid). If it does not within 20 s, Blender stays open with "Could not restart" and reports it.
 
+Since 2026-12-11 the open popover refreshes itself (progress bar, "Checking", new changes):
+Blender only rebuilds a popover when the mouse moves over it, and Python cannot safely tag a
+pop-up that may already be closed. The popover remembers `context.region_popup` when it draws;
+the timer passes it to `Screen.hr_tag_refresh_popup(region)` (C++), which refreshes it only if it
+is still one of the screen's open pop-ups, then forgets it until the next draw.
+
 ## Why
 Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is pushed,
 and a broken build can never leave him without a working Blender. He also keeps the official
@@ -49,7 +55,8 @@ associations.
   (one-time setup).
 - Upstream edits: `source/blender/windowmanager/intern/wm_window.cc` (`fork: hr_update` lines in
   `wm_window_title_text`: the window title uses `BLENDER_HR_APP_NAME` from the launcher instead of
-  "Blender <version>" when it is set).
+  "Blender <version>" when it is set); `source/blender/makesrna/intern/rna_screen.cc`
+  (`fork: hr_update`: `Screen.hr_tag_refresh_popup(region)`, used by `refresh_popover()`).
 - Settings and data: on Magnus's PC under `%LOCALAPPDATA%\BlenderBrew` (`state.json`, `health\`,
   `logs\`, `data\stable\`, `data\experimental\`); see FORK.md › Layout.
 
@@ -65,7 +72,9 @@ scripts/startup/hr_update`).
   PowerShell one-liner that copies the logs to the clipboard.
 - Failed builds and crashes arrive as GitHub issues in `highresno/blender` (needs `gh` logged in
   on the PC; if no issue arrives, ask for the logs).
-- The popover does not refresh live while open; progress shows in the top bar next to the button.
+- Popover not refreshing while open: `refresh_popover()` in `__init__.py` needs a build with
+  `Screen.hr_tag_refresh_popup` (older builds skip it silently, so hovering is needed again).
+  Switch off: nothing; without the Python caller the C++ function is never called.
 
 ## On sync
 Nothing to merge. Check that `TOPBAR_HT_upper_bar` still exists (the button is appended to it),
@@ -73,9 +82,11 @@ that `make.bat` still accepts `ninja sccache <vs> builddir <dir>` and `update`, 
 still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
 folder. If upstream ships its own updater, keep it switched off. If upstream reworks
 `wm_window_title_text`, put the app-name swap back where "Blender" and the version are added.
+If `context.region_popup`, `ED_region_tag_refresh_ui` or pop-up regions in `bScreen.regionbase`
+change, fix `rna_Screen_hr_tag_refresh_popup` in `rna_screen.cc`.
 
 ## Remove
 Not meant to be removed. If ever: delete `scripts/startup/hr_update/`, `scripts/fork/hr.ps1`,
-`scripts/fork/setup.ps1`, the fork lines in `wm_window.cc`, the row in `hr_features/registry.py`,
+`scripts/fork/setup.ps1`, the fork lines in `wm_window.cc` and `rna_screen.cc`, the row in `hr_features/registry.py`,
 `GLOSSARY.md` and `UPSTREAM.md`, FORK.md › Updates, and this file; then Magnus starts the build
 directly instead of through the shortcut.

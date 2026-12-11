@@ -63,7 +63,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | --- | --- | --- |
 | Fork Tooling | `fork_tooling` | none (own files: `.lfsconfig`, `FORK.md`, `AGENTS.md`, ...) |
 | Brew Features | `hr_features` | none |
-| Updates | `hr_update` | `source/blender/windowmanager/intern/wm_window.cc` |
+| Updates | `hr_update` | `source/blender/windowmanager/intern/wm_window.cc`, `source/blender/makesrna/intern/rna_screen.cc` |
 | Duplicate Names | `hr_naming` | none |
 | Node Layout | `hr_node_straighten` | `source/blender/makesrna/intern/rna_nodetree.cc` |
 | Preview Active | `hr_node_preview` | `scripts/startup/bl_ui/space_node.py`, `blenkernel/intern/node.cc`, `editors/space_node/node_draw.cc`, `editors/space_node/node_socket_tooltip.cc`, `makesrna/intern/rna_node_socket.cc`, `nodes/shader/node_shader_tree.cc` |

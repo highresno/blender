@@ -45,6 +45,8 @@ class _S:
     toast = None            # {"text", "detail", "buttons": [(text, op)], "until"}
     auto_at = 0.0           # when the automatic update starts (0 = not counting down)
     redraw = False
+    popover_region = None   # the open Updates popover (context.region_popup), until refreshed
+    popover_screen = 0      # as_pointer() of the screen it opened in
     health_written = False
     helper = None           # the swap helper, until it reports it is running
     helper_until = 0.0
@@ -520,7 +522,28 @@ def tick():
             for area in win.screen.areas:
                 if area.type == 'TOPBAR':
                     area.tag_redraw()
+        refresh_popover()
     return TICK
+
+
+def refresh_popover():
+    """Rebuild the open Updates popover, so the progress bar moves without hovering it.
+    Blender only rebuilds a popover by itself when the mouse moves over it. The region may
+    already be closed (freed), so it goes to C++ (fork: hr_update in rna_screen.cc), which only
+    compares it with the open pop-ups. It is forgotten after one refresh and remembered again
+    when the popover draws, so a closed popover is never tagged twice. Only a screen that is
+    still open is asked (passing the region also reads its screen)."""
+    region, S.popover_region = S.popover_region, None
+    if region is None:
+        return
+    for win in bpy.context.window_manager.windows:
+        screen = win.screen
+        if screen.as_pointer() != S.popover_screen:
+            continue
+        tag = getattr(screen, "hr_tag_refresh_popup", None)  # missing in builds before it
+        if tag is not None:
+            tag(region)
+        return
 
 
 # ---------------------------------------------------------------------------
@@ -735,6 +758,8 @@ class TOPBAR_PT_hr_updates(Panel):
         layout = self.layout
         props = context.window_manager.hr_update
         now = time.time()
+        S.popover_region = context.region_popup  # for refresh_popover()
+        S.popover_screen = context.screen.as_pointer()
 
         row = layout.row()
         row.label(text="Updates")
