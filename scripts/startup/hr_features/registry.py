@@ -42,6 +42,9 @@ FEATURES = (
     Feature("hr_paint_layers", "Paint Layers", True, "hr_paint_layers",
             "Layers editor (Editor Type menu): the active material's paint layers like Photoshop, "
             "on top of Ucupaint (downloaded once, pinned version)."),
+    Feature("hr_contextual_search", "Contextual Search", True, "hr_contextual_search",
+            "Alt+Space: search that first shows what fits the selection (settings, pinned, most "
+            "used), then everything as you type."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}
