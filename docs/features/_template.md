@@ -3,7 +3,8 @@
 - Since: YYYY-MM-DD
 - Switch: Preferences › Add-ons › Brew Features › <UI name> (or "always on" and why)
 - Package: `scripts/startup/<id>/` (or "none")
-- Depends on: other features it needs, or "nothing"
+- Depends on: other features whose code it needs (same ids as `uses` in `registry.py`), or
+  "nothing"
 
 ## What
 What Magnus notices, in a few sentences: keys, menus, buttons, settings.

@@ -25,6 +25,10 @@ so each feature can be found, debugged, switched off and removed on its own. Nam
 - Every commit body ends with `Feature: <id>` (before the Co-Authored-By lines).
 - Keep the feature doc true in the same commit: What, Files, Debug (known weak spots), On sync,
   Remove. A feature must stay removable by following its Remove section.
+- A feature that needs another feature's code lists it in `uses` (`registry.py`) and its doc's
+  "Depends on" line; the used feature's Remove section says what happens to it. Magnus names a
+  feature by its Brew Features name: to remove one, find it in `registry.py`, check `used_by()`,
+  and follow its doc's Remove section.
 - Timers and handlers catch their own errors and call `hr_features.report_error("<id>")`, so
   the error shows in Preferences › Add-ons › Brew Features.
 
