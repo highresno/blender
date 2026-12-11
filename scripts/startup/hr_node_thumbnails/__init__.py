@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: Node Previews (Alt+H in the Geometry Nodes and Shader editors, checkbox in Overlays,
 # just above Blender's own Previews and Flat | 3D). Shows each node's result above it. Shader:
-# Blender's own (experimental) shader node previews on every node. Geometry Nodes: one line of
-# text above every node (a value, a field, or "Mesh: 482 verts, 960 faces"), read with
-# NodeSocket.hr_inspect_value() (fork C++ of hr_node_preview). Off at start, per editor type, never
+# Blender's own (experimental) shader node previews on every node. Geometry Nodes: one row in
+# Blender's info frame above every node, with an eye icon, above Timings (a value, a field, or
+# "Mesh: 482 verts, 960 faces"), read with NodeSocket.hr_inspect_value() (fork C++ of
+# hr_node_preview) and passed to the fork C++ in node_draw.cc as the custom property
+# "hr_thumb_text", which is removed before saving. Off at start, per editor type, never
 # saved in files. See docs/features/hr_node_thumbnails.md.
 
 import json
 import os
-import time
 
 import bpy
 from bpy.app.handlers import persistent
@@ -20,7 +21,7 @@ GEOMETRY = 'GeometryNodeTree'
 SHADER = 'ShaderNodeTree'
 MARK = "hr_thumb"  # Custom property on shader nodes whose preview flag we turned on.
 TICK = 0.25  # Seconds between checks while on.
-TEXT_REFRESH = 0.25  # Seconds a cached Geometry Nodes text stays valid.
+TEXT_PROP = "hr_thumb_text"  # Custom property on Geometry Nodes nodes: the text to show.
 
 # Nodes without a result of their own.
 SKIP_NODES = {
@@ -32,8 +33,7 @@ SKIP_NODES = {
 # On/off per editor type: always off at start and after opening a file.
 _on = {GEOMETRY: False, SHADER: False}
 _managed = set()  # session_uid of shader trees whose preview flags we turned on.
-_text_cache = {}  # (area pointer, tree session_uid) -> (time, {node name: text}).
-_draw_handle = None
+_text_trees = set()  # session_uid of Geometry Nodes trees whose nodes carry TEXT_PROP.
 
 
 def _report():
@@ -158,6 +158,10 @@ def _tick():
         _sync_shader()
     except Exception:
         _report()
+    try:
+        _sync_geometry()
+    except Exception:
+        _report()
     return TICK
 
 
@@ -169,9 +173,10 @@ def set_on(tree_type, on):
         _ensure_shader_pref(_on[SHADER])
         if not _on[SHADER]:
             _sync_shader()
+        if not _on[GEOMETRY]:
+            _sync_geometry()
     except Exception:
         _report()
-    _text_cache.clear()
     if any(_on.values()) and not bpy.app.timers.is_registered(_tick):
         bpy.app.timers.register(_tick, first_interval=0.0, persistent=True)
     for window in bpy.context.window_manager.windows:
@@ -224,12 +229,9 @@ def short_text(text):
     return "  ".join(values)
 
 
-def _node_texts(context, tree):
-    key = (context.area.as_pointer(), tree.session_uid)
-    cached = _text_cache.get(key)
-    now = time.monotonic()
-    if cached is not None and now - cached[0] < TEXT_REFRESH:
-        return cached[1]
+def _node_texts(tree):
+    """{node name: short text} for every node with a result. Needs a node editor showing the tree
+    in the context (hr_inspect_value reads the values that editor logged)."""
     texts = {}
     for node in tree.nodes:
         if node.bl_idname in SKIP_NODES or "hr_preview" in node:
@@ -243,57 +245,70 @@ def _node_texts(context, tree):
             text = None
         if text:
             texts[node.name] = text
-    _text_cache[key] = (now, texts)
     return texts
 
 
-def _draw_geometry_texts():
-    context = bpy.context
-    space = context.space_data
-    if not _on[GEOMETRY] or space is None or space.tree_type != GEOMETRY:
-        return
-    if not space.overlay.show_overlays:
-        return  # Overlays off hides the text; it comes back with the overlays.
-    tree = space.edit_tree
-    region = context.region
-    if tree is None or region is None:
-        return
-    try:
-        import blf
-        texts = _node_texts(context, tree)
-        if not texts:
-            return
-        scale = context.preferences.system.ui_scale
-        v2d = region.view2d
-        x0, y0 = v2d.view_to_region(0.0, 0.0, clip=False)
-        x1, _ = v2d.view_to_region(100.0, 0.0, clip=False)
-        zoom = (x1 - x0) / 100.0
-        size = min(11.0 * scale * zoom, 16.0 * scale)
-        if size < 6.0:
-            return
-        font = 0
-        blf.size(font, size)
-        blf.enable(font, blf.SHADOW)
-        blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)
-        blf.color(font, 0.95, 0.95, 0.95, 0.95)
-        for node in tree.nodes:
-            text = texts.get(node.name)
-            if text is None:
-                continue
-            loc = node.location_absolute
-            x, y = v2d.view_to_region(loc.x * scale, loc.y * scale + 6.0 * scale, clip=False)
-            if x > region.width or y < 0 or y > region.height + 20:
-                continue
-            max_width = node.dimensions[0] * zoom
-            if blf.dimensions(font, text)[0] > max_width:
-                while len(text) > 2 and blf.dimensions(font, text + "…")[0] > max_width:
-                    text = text[:-1]
-                text = text.rstrip() + "…"
-            blf.position(font, x, y, 0.0)
-            blf.draw(font, text)
-        blf.disable(font, blf.SHADOW)
-    except Exception:
-        _report()
+def _write_texts(tree, texts):
+    """Put each text on its node as TEXT_PROP; Blender's info frame above the node shows it (fork
+    C++ in node_draw.cc). Writes only what changed, so nothing redraws without need."""
+    changed = False
+    for node in tree.nodes:
+        text = texts.get(node.name)
+        if text is None:
+            if TEXT_PROP in node:
+                del node[TEXT_PROP]
+                changed = True
+        elif node.get(TEXT_PROP) != text:
+            node[TEXT_PROP] = text
+            changed = True
+    return changed
+
+
+def clear_texts(tree):
+    for node in tree.nodes:
+        if TEXT_PROP in node:
+            del node[TEXT_PROP]
+
+
+def clear_texts_everywhere(keep=()):
+    for tree in bpy.data.node_groups:
+        if tree.bl_idname != GEOMETRY or tree.session_uid in keep or tree.library is not None:
+            continue
+        if any(TEXT_PROP in n for n in tree.nodes):
+            clear_texts(tree)
+    _text_trees.intersection_update(keep)
+
+
+def _sync_geometry():
+    seen = set()
+    if _on[GEOMETRY]:
+        wm = bpy.context.window_manager
+        for window in wm.windows:
+            for area in window.screen.areas:
+                if area.type != 'NODE_EDITOR':
+                    continue
+                space = area.spaces.active
+                tree = space.edit_tree
+                if space.tree_type != GEOMETRY or tree is None or tree.library is not None:
+                    continue
+                if tree.session_uid in seen:
+                    continue
+                region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+                if region is None:
+                    continue
+                with bpy.context.temp_override(window=window, area=area, region=region,
+                                               space_data=space):
+                    texts = _node_texts(tree)
+                if _write_texts(tree, texts):
+                    area.tag_redraw()
+                seen.add(tree.session_uid)
+    gone = _text_trees - seen
+    if gone:
+        for tree in bpy.data.node_groups:
+            if tree.session_uid in gone:
+                clear_texts(tree)
+    _text_trees.clear()
+    _text_trees.update(seen)
 
 
 # -----------------------------------------------------------------------------
@@ -360,6 +375,7 @@ def _overlay_funcs():
 def _on_save_pre(*_args):
     try:
         restore_everywhere()  # The next tick turns them on again.
+        clear_texts_everywhere()
     except Exception:
         _report()
 
@@ -368,8 +384,9 @@ def _on_save_pre(*_args):
 def _on_load_post(*_args):
     try:
         _managed.clear()
-        _text_cache.clear()
+        _text_trees.clear()
         restore_everywhere()
+        clear_texts_everywhere()
         if any(_on.values()):
             set_on(None, False)  # Always off in a file that was just opened.
     except Exception:
@@ -389,7 +406,6 @@ addon_keymaps = []
 
 
 def _register():
-    global _draw_handle
     for cls in classes:
         bpy.utils.register_class(cls)
     # Checkbox state for the Overlays popover: reads and sets the state of the editor it is in.
@@ -401,8 +417,6 @@ def _register():
     _overlay_funcs().append(draw_overlay)
     for name, fn in _handlers:
         getattr(bpy.app.handlers, name).append(fn)
-    _draw_handle = bpy.types.SpaceNodeEditor.draw_handler_add(
-        _draw_geometry_texts, (), 'WINDOW', 'POST_PIXEL')
     # Off at start: give back the experimental preference if a previous session left it on.
     _ensure_shader_pref(False)
     kc = bpy.context.window_manager.keyconfigs.addon
@@ -413,14 +427,10 @@ def _register():
 
 
 def _unregister():
-    global _draw_handle
     set_on(None, False)
     for km, kmi in addon_keymaps:
         km.keymap_items.remove(kmi)
     addon_keymaps.clear()
-    if _draw_handle is not None:
-        bpy.types.SpaceNodeEditor.draw_handler_remove(_draw_handle, 'WINDOW')
-        _draw_handle = None
     for name, fn in _handlers:
         handlers = getattr(bpy.app.handlers, name)
         if fn in handlers:

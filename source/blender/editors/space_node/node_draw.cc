@@ -2558,6 +2558,19 @@ static Vector<NodeExtraInfoRow> node_get_extra_info(const bContext &C,
     }
   }
 
+  /* fork: hr_node_thumbnails. Node Previews: one row with the node's result, set by Python as the
+   * custom property "hr_thumb_text". Appended last, so it is the top row (above Timings). */
+  if ((snode.overlay.flag & SN_OVERLAY_SHOW_OVERLAYS) && node.prop) {
+    const IDProperty *hr_text = IDP_GetPropertyFromGroup(node.prop, "hr_thumb_text");
+    if (hr_text && hr_text->type == IDP_STRING) {
+      NodeExtraInfoRow row;
+      row.text = IDP_string_get(hr_text);
+      row.icon = ICON_HIDE_OFF;
+      row.tooltip = TIP_("Node Previews: this node's result, as in its output socket's tooltip");
+      rows.append(std::move(row));
+    }
+  }
+
   return rows;
 }
 
