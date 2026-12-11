@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: hr_contextual_search. Contextual Search: Alt+Space opens Blender's search box at the
-# mouse. Empty, it shows what fits the selection (Repeat, Settings, Pinned, Most Used); typing
-# searches everything (operators that work here, settings, objects, materials, workspaces,
-# recent files, Brew features), rows for the selection first. Ctrl+click pins a row for this
-# context, Ctrl+Shift+click hides it ("Hidden Items..." brings it back).
+# mouse. The context is the editor under the mouse and what is selected there (contexts.py).
+# Empty, it shows only the rows Magnus starred for this context. Typing searches everything
+# (operators that work here, settings, objects, materials, workspaces, recent files, Brew
+# features): starred rows first, then equally good matches in the order he uses them here.
+# Ctrl+click or Ctrl+Enter stars or unstars a row for this context.
 #
-# A small C++ change in editors/interface/interface.cc (marked fork: hr_contextual_search) shows
-# only the '@' rows when the field is empty, ranks them first when typing, and passes Ctrl/Shift
-# to the operator's hr_modifier property.
+# A small C++ change in editors/interface/interface.cc (marked fork: hr_contextual_search) reads
+# the row identifiers ("@" starred, "@-" only when empty, "<weight>_" ranking) and passes Ctrl
+# and Shift to the operator's hr_modifier property.
 # See docs/features/hr_contextual_search.md.
 
 import time
@@ -21,14 +22,15 @@ import hr_features
 from . import catalog, contexts, usage
 
 FEATURE = "hr_contextual_search"
-MAX_CONTEXT_BUTTONS = 6  # Pinned + Most Used together.
+STAR = "\u2605 "
 
 # Learning skips these: clicks, views and drags that say nothing about what Magnus wants next.
-LEARN_SKIP_MODULES = {"transform", "screen", "ed", "outliner", "view2d", "ui", "view3d", "anim"}
+LEARN_SKIP_MODULES = {"transform", "screen", "ed", "view2d", "ui", "view3d", "anim"}
 LEARN_SKIP_NAMES = {"select", "select_all", "select_box", "select_circle", "select_lasso",
-                    "select_mode", "link", "translate_attach", "add_node", "hr_contextual_search"}
+                    "select_mode", "link", "translate_attach", "add_node", "hr_contextual_search",
+                    "item_activate", "item_openclose", "item_drag_drop"}
 
-_items = [("none", "Nothing here", "", 'NONE', 0)]  # Kept alive: Blender reads the strings later.
+_items = [("@-none", "Nothing here", "", 'NONE', 0)]  # Kept alive: Blender reads the strings later.
 _actions = {}       # enum identifier -> item id
 _state = {"key": "", "refs": {}}
 _seen_ops = None    # pointers of window_manager.operators already counted
@@ -57,90 +59,75 @@ def _shortcut_for(item_id, keys):
 
 
 def _build(context):
-    """Make the rows for this open. Context rows get '@' identifiers (C++ shows only those when
-    the field is empty)."""
+    """Make the rows for this open (identifiers: see the header)."""
     global _items
-    key, _label, info = contexts.detect(context)
+    key, label = contexts.detect(context)
     area = context.area
     refs = {"window": context.window, "area": area, "region": _window_region(area)}
     _state["key"], _state["refs"] = key, refs
-    hidden = usage.hidden()
-    keys = catalog.shortcuts(context, info["editor"])
+    editor = area.type if area else 'EMPTY'
+    keys = catalog.shortcuts(context, editor)
+    starred = [i for i in usage.stars(key) if catalog.exists(i, refs)]
 
-    rows = []        # (is_context, item id, label, icon, shortcut)
-    in_context = set()
+    rows = []        # (identifier prefix, item id, label, icon, shortcut)
     names = set()
 
-    def unique(label, hint):
-        if label in names:
-            label = "{} ({})".format(label, hint)
+    def unique(text, hint):
+        if text in names:
+            text = "{} ({})".format(text, hint)
         n = 2
-        base = label
-        while label in names:
-            label = "{} {}".format(base, n)
+        base = text
+        while text in names:
+            text = "{} {}".format(base, n)
             n += 1
-        names.add(label)
-        return label
+        names.add(text)
+        return text
 
-    def add_context(item_id, label, icon):
-        if item_id in in_context or item_id in hidden or not label:
-            return False
-        in_context.add(item_id)
-        rows.append((True, item_id, label, icon, _shortcut_for(item_id, keys)))
-        return True
+    def weight(item_id):
+        return "{}_".format(min(999999, int(usage.score(key, item_id) * 1000)))
 
-    last = usage.last()
-    if last and last not in hidden and catalog.exists(last, refs):
-        rows.append((True, last, "Repeat: " + catalog.label_of(last, refs), 'RECOVER_LAST',
-                     _shortcut_for(last, keys)))
+    for item_id in starred:
+        rows.append(("@", item_id, unique(STAR + catalog.label_of(item_id, refs), "Starred"),
+                     _icon_of(item_id), _shortcut_for(item_id, keys)))
+    if not starred:
+        rows.append(("@-", "", "{}: type to search, Ctrl+click stars a row here".format(label),
+                     'INFO', ""))
+    taken = set(starred)
 
-    for root, path in contexts.settings_of(info):
-        add_context("set:{}:{}".format(root, path),
-                    catalog.setting_label(root, path, refs, True), 'PROPERTIES')
-
-    shown = 0
-    for item_id in usage.pins(key):
-        if catalog.exists(item_id, refs) and add_context(item_id, catalog.label_of(item_id, refs),
-                                                         'PINNED'):
-            shown += 1
-    for item_id in usage.most_used(key, 20, skip=in_context):
-        if shown >= MAX_CONTEXT_BUTTONS:
-            break
-        if catalog.exists(item_id, refs) and add_context(item_id, catalog.label_of(item_id, refs),
-                                                         'TIME'):
-            shown += 1
-    for row in contexts.starters(key):
-        if shown >= MAX_CONTEXT_BUTTONS:
-            break
-        spec, _, label = row.partition("|")
-        if catalog.op_ok(spec) and add_context("op:" + spec, label or catalog.op_label(spec),
-                                               'TIME'):
-            shown += 1
-
-    for spec in catalog.operator_specs(info["editor"]):
+    for spec in catalog.operator_specs(editor):
         item_id = "op:" + spec
-        if item_id in in_context or item_id in hidden or not catalog.op_ok(spec):
+        if item_id in taken or not catalog.op_ok(spec):
             continue
         module, name, _props = catalog.parse_op(spec)
-        label = catalog.op_name(module, name)
-        if label:
-            rows.append((False, item_id, unique(label, module.title()), 'NONE', keys.get(spec, "")))
-    for item_id, label in catalog.setting_items(refs):
-        if item_id not in in_context and item_id not in hidden:
-            rows.append((False, item_id, unique(label, "Setting"), 'PREFERENCES', ""))
-    for item_id, label, icon in catalog.data_items(context):
-        if item_id not in in_context and item_id not in hidden:
-            rows.append((False, item_id, unique(label, "Data"), icon, ""))
-    if hidden:
-        rows.append((False, "special:hidden", unique("Hidden Items...", ""), 'HIDE_ON', ""))
+        text = catalog.op_name(module, name)
+        if text:
+            rows.append((weight(item_id), item_id, unique(text, module.title()),
+                         catalog.op_icon(spec), keys.get(spec, "")))
+    for item_id, text, icon in catalog.setting_items(refs) + catalog.data_items(context):
+        if item_id not in taken:
+            rows.append((weight(item_id), item_id, unique(text, "Data"), icon, ""))
 
     items = []
     _actions.clear()
-    for number, (is_context, item_id, label, icon, shortcut) in enumerate(rows):
-        identifier = ("@" if is_context else "g") + str(number)
-        items.append((identifier, _display(label, shortcut), item_id, icon, number))
+    for number, (prefix, item_id, text, icon, shortcut) in enumerate(rows):
+        identifier = prefix + str(number)
+        items.append((identifier, _display(text, shortcut), item_id, catalog.valid_icon(icon),
+                      number))
         _actions[identifier] = item_id
-    _items = items or [("none", "Nothing here", "", 'NONE', 0)]
+    _items = items or [("@-none", "Nothing here", "", 'NONE', 0)]
+
+
+def _icon_of(item_id):
+    kind, _, rest = item_id.partition(":")
+    if kind == "op":
+        return catalog.op_icon(rest)
+    if kind == "set":
+        return catalog.ROOT_ICONS.get(rest.partition(":")[0], 'PROPERTIES')
+    if kind == "obj":
+        ob = bpy.data.objects.get(rest)
+        return catalog.object_icon(ob) if ob else 'OBJECT_DATA'
+    return {"mat": 'MATERIAL', "ws": 'WORKSPACE', "file": 'FILE_BLEND',
+            "feat": 'EXPERIMENTAL'}.get(kind, 'NONE')
 
 
 def _enum_items(_self, _context):
@@ -183,19 +170,12 @@ class WM_OT_hr_contextual_search(Operator):
             return {'CANCELLED'}
         key = _state["key"]
         try:
-            if self.hr_modifier & 1 and self.hr_modifier & 2:
-                usage.set_hidden(item_id, True)
-                self.report({'INFO'}, "Hidden (Hidden Items... brings it back)")
-                bpy.app.timers.register(_reopen, first_interval=0.05)
-            elif self.hr_modifier & 1:
-                if item_id.startswith("special:"):
-                    return {'CANCELLED'}
-                pinned = usage.toggle_pin(key, item_id)
-                self.report({'INFO'}, "Pinned here" if pinned else "Unpinned")
+            if self.hr_modifier & 1:
+                starred = usage.toggle_star(key, item_id)
+                self.report({'INFO'}, "Starred here" if starred else "Star removed")
                 bpy.app.timers.register(_reopen, first_interval=0.05)
             else:
-                if not item_id.startswith("special:"):
-                    usage.bump(key, item_id)
+                usage.bump(key, item_id)
                 if item_id.startswith("op:"):
                     module, name, _props = catalog.parse_op(item_id[3:])
                     _ran_by_us.append(("{}_OT_{}".format(module.upper(), name), time.time()))
@@ -231,47 +211,8 @@ class WM_OT_hr_contextual_search_edit(Operator):
         return {'FINISHED'}
 
 
-class WM_OT_hr_contextual_search_hidden(Operator):
-    """Rows hidden from Contextual Search"""
-    bl_idname = "wm.hr_contextual_search_hidden"
-    bl_label = "Hidden Items"
-    bl_options = {'INTERNAL'}
-
-    def invoke(self, context, _event):
-        return context.window_manager.invoke_popup(self, width=340)
-
-    def draw(self, _context):
-        layout = self.layout
-        layout.label(text="Hidden Items")
-        hidden = sorted(usage.hidden())
-        if not hidden:
-            layout.label(text="Nothing is hidden")
-        for item_id in hidden:
-            row = layout.row()
-            row.label(text=catalog.label_of(item_id, _state["refs"]))
-            op = row.operator(WM_OT_hr_contextual_search_unhide.bl_idname, text="", icon='HIDE_OFF')
-            op.item_id = item_id
-
-    def execute(self, _context):
-        return {'FINISHED'}
-
-
-class WM_OT_hr_contextual_search_unhide(Operator):
-    """Show this row in Contextual Search again"""
-    bl_idname = "wm.hr_contextual_search_unhide"
-    bl_label = "Show Again"
-    bl_options = {'INTERNAL'}
-
-    item_id: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-
-    def execute(self, _context):
-        usage.set_hidden(self.item_id, False)
-        usage.save()
-        return {'FINISHED'}
-
-
 class WM_OT_hr_contextual_search_forget(Operator):
-    """Forget what Contextual Search has learned (pins and hidden rows stay)"""
+    """Forget how often rows were used (stars stay)"""
     bl_idname = "wm.hr_contextual_search_forget"
     bl_label = "Forget Learning"
     bl_options = {'INTERNAL'}
@@ -315,7 +256,7 @@ def _key_for(module):
                                 if context.window_manager.windows else None)
     if window is None:
         return None
-    editor = 'NODE_EDITOR' if module == "NODE" else 'VIEW_3D'
+    editor = {"NODE": 'NODE_EDITOR', "OUTLINER": 'OUTLINER'}.get(module, 'VIEW_3D')
     for area in window.screen.areas:
         if area.type == editor:
             with context.temp_override(window=window, area=area, region=_window_region(area)):
@@ -361,21 +302,16 @@ def _warm():
 
 
 def _draw_settings(layout, _context):
-    data = usage.data()
+    contexts_learned, starred = usage.counts()
     col = layout.column()
-    col.label(text="Alt+Space opens the search at the mouse.")
-    col.label(text="Learned in {} contexts, {} pinned, {} hidden.".format(
-        usage.learned_contexts(), sum(len(v) for v in data["pins"].values()), len(data["hidden"])))
-    row = col.row()
-    row.operator(WM_OT_hr_contextual_search_hidden.bl_idname, text="Hidden Items...")
-    row.operator(WM_OT_hr_contextual_search_forget.bl_idname)
+    col.label(text="Alt+Space: search for what is under the mouse. Ctrl+click stars a row there.")
+    col.label(text="{} starred rows, ranking learned in {} contexts.".format(starred, contexts_learned))
+    col.operator(WM_OT_hr_contextual_search_forget.bl_idname)
 
 
 classes = (
     WM_OT_hr_contextual_search,
     WM_OT_hr_contextual_search_edit,
-    WM_OT_hr_contextual_search_hidden,
-    WM_OT_hr_contextual_search_unhide,
     WM_OT_hr_contextual_search_forget,
 )
 

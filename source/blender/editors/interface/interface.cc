@@ -6444,20 +6444,27 @@ static void operator_enum_search_update_fn(
 
     string_search::StringSearch<const EnumPropertyItem> search;
 
-    /* fork: hr_contextual_search. Items whose identifier starts with '@' are the context rows:
-     * an empty field shows only them, in the order Python gave; typed text ranks them first. */
+    /* fork: hr_contextual_search. Identifiers from Python: "@..." = starred rows, the only ones an
+     * empty field shows (in Python's order), ranked first when typing; "@-..." = shown only when
+     * empty; "<number>_..." = weight that ranks equally good matches. */
     const bool hr_context = STREQ(ot->idname, "WM_OT_hr_contextual_search");
     Vector<const EnumPropertyItem *> hr_empty_items;
 
     for (const EnumPropertyItem *item = all_items; item->identifier; item++) {
-      const bool hr_is_context = hr_context && item->identifier[0] == '@';
-      if (hr_context && str[0] == '\0') {
-        if (hr_is_context) {
-          hr_empty_items.append(item);
+      if (hr_context) {
+        const bool hr_star = item->identifier[0] == '@';
+        if (str[0] == '\0') {
+          if (hr_star) {
+            hr_empty_items.append(item);
+          }
+          continue;
+        }
+        if (!(hr_star && item->identifier[1] == '-')) {
+          search.add(item->name, item, hr_star ? 1000000 : atoi(item->identifier));
         }
         continue;
       }
-      search.add(item->name, item, hr_is_context ? 1 : 0);
+      search.add(item->name, item);
     }
 
     const Vector<const EnumPropertyItem *> filtered_items = (hr_context && str[0] == '\0') ?

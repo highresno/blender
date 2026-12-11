@@ -4,7 +4,8 @@
 # Item ids (what usage.py stores):
 #   op:<module.operator>[?prop=value&prop=value]   operator (runs with INVOKE_DEFAULT)
 #   set:<root>:<dotted.path>                       setting (bool toggles, others open a popup)
-#   obj:<name>  mat:<name>  ws:<name>  file:<path>  feat:<feature id>  special:hidden
+#   obj:<name>  mat:<name>  ws:<name>  file:<path>  feat:<feature id>
+# Icons: icons.py.
 
 import os
 
@@ -12,6 +13,8 @@ import bpy
 
 import hr_features
 from hr_features import registry
+
+from .icons import ROOT_ICONS, object_icon, op_icon, valid_icon  # noqa: F401 (used by __init__)
 
 # Operator modules searched per editor, plus COMMON everywhere.
 COMMON = ("wm", "screen", "ed", "render", "scene", "object", "outliner", "material", "world",
@@ -31,7 +34,6 @@ EDITOR_MODULES = {
     'OUTLINER': ("outliner",),
 }
 SKIP_OPS = {"wm.hr_contextual_search", "wm.hr_contextual_search_edit",
-            "wm.hr_contextual_search_hidden", "wm.hr_contextual_search_unhide",
             "wm.hr_contextual_search_forget", "wm.call_menu", "wm.call_menu_pie", "wm.call_panel",
             "wm.context_toggle", "wm.context_set_enum", "wm.context_cycle_enum",
             "wm.context_menu_enum", "wm.context_pie_enum", "wm.context_scale_float",
@@ -256,7 +258,7 @@ def is_toggle(owner, attr):
 
 
 def setting_items(refs):
-    """[(item id, label)] for every editable setting under ROOTS."""
+    """[(item id, label, icon)] for every editable setting under ROOTS."""
     rows = []
     for root, root_label in ROOTS:
         owner = resolve_root(root, refs)
@@ -266,8 +268,9 @@ def setting_items(refs):
             if (prop.identifier in {"rna_type", "name"} or prop.is_readonly or prop.is_hidden
                     or prop.type in {'POINTER', 'COLLECTION'}):
                 continue
+            icon = prop.icon if prop.icon != 'NONE' else ROOT_ICONS.get(root, 'PROPERTIES')
             rows.append(("set:{}:{}".format(root, prop.identifier),
-                         "{} ({})".format(prop.name or prop.identifier, root_label)))
+                         "{} ({})".format(prop.name or prop.identifier, root_label), icon))
     return rows
 
 
@@ -288,7 +291,7 @@ def data_items(context):
     rows = []
     if context.view_layer:
         for ob in list(context.view_layer.objects)[:MAX_DATA]:
-            rows.append(("obj:" + ob.name, "{} (Object)".format(ob.name), 'OBJECT_DATA'))
+            rows.append(("obj:" + ob.name, "{} (Object)".format(ob.name), object_icon(ob)))
     for mat in list(bpy.data.materials)[:MAX_DATA]:
         if not mat.is_grease_pencil:
             rows.append(("mat:" + mat.name, "{} (Material)".format(mat.name), 'MATERIAL'))
@@ -305,7 +308,7 @@ def data_items(context):
 
 
 def label_of(item_id, refs):
-    """A readable name for any item id (Hidden Items list, Repeat row)."""
+    """A readable name for any item id (starred rows)."""
     kind, _, rest = item_id.partition(":")
     if kind == "op":
         return op_label(rest)
@@ -407,5 +410,3 @@ def run(item_id, refs, report):
         bpy.ops.wm.open_mainfile('INVOKE_DEFAULT', filepath=rest)
     elif kind == "feat":
         hr_features.set_on(rest, not hr_features.is_on(rest))
-    elif kind == "special" and rest == "hidden":
-        bpy.ops.wm.hr_contextual_search_hidden('INVOKE_DEFAULT')

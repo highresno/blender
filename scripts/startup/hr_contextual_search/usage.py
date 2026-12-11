@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: hr_contextual_search. What Magnus uses, per context: frecency scores, pins, hidden rows and
-# the last run row. One JSON file per channel: <config>/hr_contextual_search.json
+# fork: hr_contextual_search. Stars and quiet ranking, per context. One JSON file per channel:
+# <config>/hr_contextual_search.json
 #
-# {"v": 1,
+# {"v": 2,
 #  "uses": {"<context key>": {"<item id>": [score, unix time]}},
-#  "pins": {"<context key>": ["<item id>", ...]},
-#  "hidden": ["<item id>", ...],
-#  "last": "<item id>"}
+#  "stars": {"<context key>": ["<item id>", ...]}}
 #
 # Score: every use adds 1, and the score halves every HALF_LIFE seconds (like Firefox frecency).
+# It only orders typed matches that are equally good; nothing is listed from it.
 
 import json
 import os
@@ -17,7 +16,7 @@ import time
 import bpy
 
 HALF_LIFE = 14 * 24 * 3600
-MAX_PINS = 3
+MAX_STARS = 10
 _data = None
 _dirty = False
 
@@ -27,7 +26,7 @@ def _path():
 
 
 def _empty():
-    return {"v": 1, "uses": {}, "pins": {}, "hidden": [], "last": ""}
+    return {"v": 2, "uses": {}, "stars": {}}
 
 
 def data():
@@ -71,70 +70,47 @@ def _decayed(entry, now):
 
 
 def bump(key, item_id):
-    """Count one use of an item in a context and remember it as the last run row."""
+    """Count one use of an item in a context."""
     now = time.time()
     uses = data()["uses"].setdefault(key, {})
     entry = uses.get(item_id)
     uses[item_id] = [(_decayed(entry, now) if entry else 0.0) + 1.0, now]
-    data()["last"] = item_id
     _touch()
 
 
-def most_used(key, count, skip=()):
-    now = time.time()
-    uses = data()["uses"].get(key, {})
-    ranked = sorted(uses.items(), key=lambda kv: _decayed(kv[1], now), reverse=True)
-    return [item_id for item_id, _entry in ranked if item_id not in skip][:count]
+def score(key, item_id):
+    entry = data()["uses"].get(key, {}).get(item_id)
+    return _decayed(entry, time.time()) if entry else 0.0
 
 
-def used(key, item_id):
-    return item_id in data()["uses"].get(key, {})
+def stars(key):
+    return list(data()["stars"].get(key, []))
 
 
-def pins(key):
-    return list(data()["pins"].get(key, []))
-
-
-def toggle_pin(key, item_id):
-    """Pin or unpin; at most MAX_PINS per context (the oldest pin goes). Returns True if pinned."""
-    current = pins(key)
+def toggle_star(key, item_id):
+    """Star or unstar; at most MAX_STARS per context (the oldest goes). Returns True if starred."""
+    current = stars(key)
     if item_id in current:
         current.remove(item_id)
-        pinned = False
+        starred = False
     else:
-        current = (current + [item_id])[-MAX_PINS:]
-        pinned = True
+        current = (current + [item_id])[-MAX_STARS:]
+        starred = True
     if current:
-        data()["pins"][key] = current
+        data()["stars"][key] = current
     else:
-        data()["pins"].pop(key, None)
+        data()["stars"].pop(key, None)
     _touch()
-    return pinned
-
-
-def hidden():
-    return set(data()["hidden"])
-
-
-def set_hidden(item_id, hide):
-    items = [i for i in data()["hidden"] if i != item_id]
-    if hide:
-        items.append(item_id)
-    data()["hidden"] = items
-    _touch()
-
-
-def last():
-    return data()["last"]
+    return starred
 
 
 def forget_learning():
-    """Clear scores and the last row; pins and hidden rows stay."""
+    """Clear the ranking; stars stay."""
     data()["uses"] = {}
-    data()["last"] = ""
     _touch()
     save()
 
 
-def learned_contexts():
-    return len(data()["uses"])
+def counts():
+    d = data()
+    return len(d["uses"]), sum(len(v) for v in d["stars"].values())
