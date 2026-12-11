@@ -30,4 +30,4 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Node Layout | `hr_node_straighten` | `scripts/startup/hr_node_straighten/` | Shift+E pie in the node editor: Clean Up, Straighten Links, Space Horizontally, Space Vertically. |
 | Preview Active | `hr_node_preview` | `scripts/startup/hr_node_preview/` | Alt+V; helper nodes carry `hr_preview`. |
 | Node Previews | `hr_node_thumbnails` | `scripts/startup/hr_node_thumbnails/` | Alt+H; picture (Shader) or value text (Geometry Nodes) above every node. Not the same as Preview Active. |
-| Node Snapping | `hr_node_snap` | `scripts/startup/hr_node_snap/`, `source/blender/editors/transform/hr_node_snap.cc` | Ctrl while moving nodes: grid plus pink guide lines (edges, centers, Node Layout spacing, straight links). Plain drag stays free. |
+| Node Snapping | `hr_node_snap` | `scripts/startup/hr_node_snap/`, `source/blender/editors/transform/hr_node_snap.cc` | Ctrl while moving nodes: grid plus orange dashed guide lines (edges, centers, Node Layout spacing, straight links). Shift: X only. Plain drag stays free. |

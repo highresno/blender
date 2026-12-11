@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: hr_node_snap. Ctrl while moving nodes (drag or G) snaps to the grid and to guides: edges
 # and centers of other visible nodes, Node Layout's X/Y Spacing, and socket height so links are
-# straight. The snapping and the pink guide lines are C++ (editors/transform/hr_node_snap.cc);
-# this package turns it on, keeps its settings and hands them to C++.
+# straight; Shift locks the move to X. The snapping and the guide lines are C++
+# (editors/transform/hr_node_snap.cc); this package turns it on, keeps its settings and hands them
+# to C++.
 # See docs/features/hr_node_snap.md.
 #
 # Stored in <config>/hr_node_snap.json (each channel has its own): {"distance": 8}
@@ -120,7 +121,8 @@ class NODE_PT_hr_node_snap(Panel):
         layout.use_property_decorate = False
         layout.prop(context.window_manager.hr_node_snap, "distance")
         col = layout.column(align=True)
-        col.label(text="Hold Ctrl while moving nodes", icon='INFO')
+        col.label(text="Ctrl: snap to grid and guides", icon='INFO')
+        col.label(text="Shift: move along X only")
         if getattr(context.window_manager, "hr_straighten", None) is not None:
             col.label(text="Spacing: X/Y Spacing in Node Layout")
 

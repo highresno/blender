@@ -19,9 +19,15 @@ void hr_node_snap_set(bool enabled, float distance_px, float spacing_x, float sp
 
 /**
  * Called first in the node editor's grid snapping. Returns true when it has snapped the
- * nodes itself (feature on and Ctrl held), so Blender's own grid snap must be skipped.
+ * nodes itself (feature on and Ctrl or Shift held), so Blender's own grid snap must be skipped.
  */
 bool hr_node_snap_apply(TransInfo *t);
+
+/**
+ * True when this feature owns Shift while moving nodes (X lock instead of precision), so the
+ * mouse must not slow down.
+ */
+bool hr_node_snap_uses_shift(const TransInfo *t);
 
 /** Draws the guide lines of the last #hr_node_snap_apply (view space). */
 void hr_node_snap_draw(const TransInfo *t);

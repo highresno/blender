@@ -21,7 +21,9 @@
 #include "DNA_node_types.h"
 #include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
 
+#include "BKE_context.hh"
 #include "BKE_node.hh"
 #include "BKE_node_runtime.hh"
 
@@ -30,9 +32,13 @@
 #include "GPU_immediate.hh"
 #include "GPU_state.hh"
 
+#include "UI_resources.hh"
 #include "UI_view2d.hh"
 
+#include "WM_types.hh"
+
 #include "transform.hh"
+#include "transform_snap.hh"
 
 #include "hr_node_snap.hh"
 
@@ -134,7 +140,20 @@ float2 link_to_location(const bNodeLink &link)
   return location;
 }
 
+/** Shift held right now (also when it was already held as the move started). */
+bool shift_held(const TransInfo *t)
+{
+  const wmWindow *win = t->context ? CTX_wm_window(t->context) : nullptr;
+  return win && win->runtime && win->runtime->eventstate &&
+         (win->runtime->eventstate->modifier & KM_SHIFT);
+}
+
 }  // namespace
+
+bool hr_node_snap_uses_shift(const TransInfo *t)
+{
+  return g_config.enabled && t->spacetype == SPACE_NODE && t->mode == TFM_TRANSLATION;
+}
 
 void hr_node_snap_set(const bool enabled,
                       const float distance_px,
@@ -152,19 +171,28 @@ void hr_node_snap_set(const bool enabled,
 
 bool hr_node_snap_apply(TransInfo *t)
 {
-  if (!g_config.enabled || t->spacetype != SPACE_NODE || t->mode != TFM_TRANSLATION ||
-      !(t->modifiers & MOD_SNAP_INVERT) || !t->region)
-  {
-    g_lines.clear();
+  g_lines.clear();
+  if (!hr_node_snap_uses_shift(t) || !t->region) {
     return false;
   }
-  g_lines.clear();
+  const bool ctrl = t->modifiers & MOD_SNAP_INVERT;
+  const bool shift = shift_held(t);
+  if (!ctrl && !shift) {
+    return false;
+  }
 
   SpaceNode *snode = t->area->spacedata.first_as<SpaceNode>();
   bNodeTree *ntree = snode->edittree;
   TransDataContainer *tc = TRANS_DATA_CONTAINER_FIRST_SINGLE(t);
   if (!ntree || tc->data_len == 0) {
     return false;
+  }
+
+  /* Shift: move along X only (Y stays where it started). */
+  if (shift) {
+    for (const int i : IndexRange(tc->data_len)) {
+      tc->data[i].loc[1] = tc->data[i].iloc[1];
+    }
   }
 
   const float dpi_fac = UI_SCALE_FAC;
@@ -175,12 +203,22 @@ bool hr_node_snap_apply(TransInfo *t)
   if (math::is_zero(grid_size)) {
     grid_size = float2(space_node::grid_size_get());
   }
-  if (t->modifiers & MOD_PRECISION) {
-    grid_size *= t->snap_spatial_precision;
-  }
+  /* No precision grid: with this feature Shift is the X lock, not precision. */
   const bool use_grid = !math::is_zero(grid_size);
 
   const float2 raw_offset = float2(tc->data[0].loc) - float2(tc->data[0].iloc);
+
+  if (!ctrl) {
+    /* Shift alone: X on the grid only when Blender's own snapping (the magnet) is on. */
+    if (use_grid && transform_snap_is_active(t)) {
+      for (const int i : IndexRange(tc->data_len)) {
+        TransData &td = tc->data[i];
+        td.loc[0] = math::round(td.iloc[0] / grid_size.x) * grid_size.x +
+                    math::round(raw_offset.x / grid_size.x) * grid_size.x;
+      }
+    }
+    return true;
+  }
 
   /* The moved nodes as one block, at the unsnapped target. */
   Set<const bNode *> moved;
@@ -294,7 +332,10 @@ bool hr_node_snap_apply(TransInfo *t)
     if (snap_x.found()) {
       result.x = target.x + snap_x.delta;
     }
-    if (snap_y.found()) {
+    if (shift) {
+      result.y = target.y;
+    }
+    else if (snap_y.found()) {
       result.y = target.y + snap_y.delta;
     }
     td.loc[0] = result.x;
@@ -326,7 +367,7 @@ bool hr_node_snap_apply(TransInfo *t)
       }
     }
   }
-  if (snap_y.found()) {
+  if (snap_y.found() && !shift) {
     for (const Guide &g : snap_y.guides) {
       const rctf &o = g.other;
       if (g.kind == GuideKind::Align) {
@@ -352,9 +393,7 @@ bool hr_node_snap_apply(TransInfo *t)
 
 void hr_node_snap_draw(const TransInfo *t)
 {
-  if (!g_config.enabled || t->spacetype != SPACE_NODE || !(t->modifiers & MOD_SNAP_INVERT) ||
-      !t->region || g_lines.is_empty())
-  {
+  if (!g_config.enabled || t->spacetype != SPACE_NODE || !t->region || g_lines.is_empty()) {
     return;
   }
   const SpaceNode *snode = t->area->spacedata.first_as<SpaceNode>();
@@ -362,25 +401,38 @@ void hr_node_snap_draw(const TransInfo *t)
     return;
   }
   const View2D &v2d = t->region->v2d;
-  const float half_x = 0.75f * ui::view2d_pixel_size_get_x(&v2d);
-  const float half_y = 0.75f * ui::view2d_pixel_size_get_y(&v2d);
+  const float px_x = ui::view2d_pixel_size_get_x(&v2d);
+  const float px_y = ui::view2d_pixel_size_get_y(&v2d);
+  const float half_x = 0.75f * px_x;
+  const float half_y = 0.75f * px_y;
+  /* Dashes of 4 px with 4 px gaps, in screen pixels at any zoom. */
+  const float dash_px = 4.0f;
+
+  /* The theme's color for selected nodes (orange by default), half transparent. */
+  uchar col[3];
+  ui::theme::get_color_3ubv(TH_SELECT, col);
 
   GPU_blend(GPU_BLEND_ALPHA);
   const uint pos = GPU_vertformat_attr_add(
       immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  /* Pink, as guides in design apps. */
-  immUniformColor4ub(255, 64, 140, 230);
+  immUniformColor4ub(col[0], col[1], col[2], 128);
   for (const GuideLine &line : g_lines) {
     const float xmin = std::min(line.a.x, line.b.x);
     const float xmax = std::max(line.a.x, line.b.x);
     const float ymin = std::min(line.a.y, line.b.y);
     const float ymax = std::max(line.a.y, line.b.y);
     if (xmax - xmin < ymax - ymin) {
-      immRectf(pos, xmin - half_x, ymin, xmin + half_x, ymax);
+      const float step = dash_px * px_y;
+      for (float y = ymin; y < ymax; y += 2.0f * step) {
+        immRectf(pos, xmin - half_x, y, xmin + half_x, std::min(y + step, ymax));
+      }
     }
     else {
-      immRectf(pos, xmin, ymin - half_y, xmax, ymin + half_y);
+      const float step = dash_px * px_x;
+      for (float x = xmin; x < xmax; x += 2.0f * step) {
+        immRectf(pos, x, ymin - half_y, std::min(x + step, xmax), ymin + half_y);
+      }
     }
   }
   immUnbindProgram();

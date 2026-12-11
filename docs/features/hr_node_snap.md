@@ -9,8 +9,11 @@
 ## What
 In every node editor (Geometry Nodes, Shader, Compositor...), when moving nodes by dragging or
 with G:
-- Plain move is Blender's own: free, or on the grid when the magnet in the header is on. Shift is
-  Blender's precision.
+- Plain move is Blender's own: free, or on the grid when the magnet in the header is on.
+- Holding Shift (any time, also mid-move) locks the move to X: Y stays where it started; let go
+  and the node follows the mouse again. X is on the grid only when the magnet is on. This
+  replaces Blender's precision (slow move) in the node editor (Magnus 2026-12-11). No Y lock key:
+  Blender's own Y key during the move does that.
 - Holding Ctrl snaps to the grid and to guides, also when the magnet is on (Ctrl no longer turns
   snapping off). A guide wins on an axis when it is within Snap Distance (8 screen pixels by
   default); otherwise that axis snaps to the grid.
@@ -19,8 +22,10 @@ with G:
   overlaps; and socket height, so a link between a moved and an unmoved node is straight (inputs
   and outputs).
 - Several selected nodes snap as one block (their outer bounds and center).
-- Nearest guide wins; on a tie a socket guide wins. Thin pink lines show what it snapped to,
-  only while Ctrl is held.
+- Shift + Ctrl: X lock plus grid and guides on X only (edges, centers, X Spacing).
+- Nearest guide wins; on a tie a socket guide wins. Thin dashed lines (4 px dashes) in the
+  theme's selected-node color (orange by default) at 50 % show what it snapped to, only while
+  Ctrl is held.
 - Setting: node editor sidebar › Tool › Node Snapping › Snap Distance (Magnus 2026-12-11:
   settings where he works, not in Preferences; so this feature has no settings in its Brew
   Features row).
@@ -40,7 +45,8 @@ on), straight links, and the same spacing as Clean Up.
   - `source/blender/editors/transform/transform_convert_node.cc`: include, and first line of
     `node_snap_grid_apply()` returns when `hr_node_snap_apply()` snapped.
   - `source/blender/editors/transform/transform.cc`: include, and `hr_node_snap_draw(t)` at the
-    top of `drawTransformView()`.
+    top of `drawTransformView()`; in `TFM_MODAL_PRECISION` press, `hr_node_snap_uses_shift()`
+    keeps the mouse at normal speed.
   - `source/blender/editors/transform/CMakeLists.txt`: the two new files.
   - `source/blender/makesrna/intern/rna_space_api.cc`: `SpaceNodeEditor.hr_snap_set(enabled, distance,
     spacing_x, spacing_y)` (no self, not saved).
@@ -58,16 +64,19 @@ on), straight links, and the same spacing as Clean Up.
 - "This build has no node snapping yet" in Brew Features: the Python is newer than the build;
   update and restart.
 - Errors from the timer go to Brew Features › Copy Report.
+- Shift is read from the window's live key state (`eventstate->modifier`), so it also works when
+  Shift was held before the move started.
 - Weak spots: guides use each node's bounds and socket positions from the last redraw, so a
   node that was never drawn (just added) only snaps to the grid in the first frame. Links to
   hidden sockets are skipped. Only translation (not R/S) uses it.
 - Switch off: the C++ stays compiled in but is off (`hr_snap_set(enabled=False)`, also its default
-  at start), so Ctrl behaves exactly as in Blender.
+  at start), so Ctrl and Shift behave exactly as in Blender.
 
 ## On sync
 Check that `node_snap_grid_apply()` in `transform_convert_node.cc` still exists and is where node
 grid snapping happens, that `drawTransformView()` (POST_VIEW draw callback) still exists in
-`transform.cc`, that `MOD_SNAP_INVERT` is still what Ctrl sets during transform, and that
+`transform.cc`, that `MOD_SNAP_INVERT` is still what Ctrl sets during transform, that Shift is
+still `TFM_MODAL_PRECISION` (and sets `t->mouse.precision` there), and that
 `bNode::runtime->draw_bounds` and `bNodeSocket::runtime->location` are still view-space.
 
 ## Remove

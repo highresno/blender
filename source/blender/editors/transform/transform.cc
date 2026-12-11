@@ -1432,6 +1432,9 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           {
             t->mouse.precision = true;
           }
+          if (hr_node_snap_uses_shift(t)) { /* fork: hr_node_snap. Shift = X lock, not slower. */
+            t->mouse.precision = false;
+          }
 
           t->redraw |= TREDRAW_HARD;
         }
