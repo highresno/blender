@@ -28,7 +28,7 @@ _GATES = {}  # id -> (register_fn, unregister_fn)
 _DRAW = {}  # id -> draw_settings(layout, context)
 _running = set()
 _errors = {}  # id -> traceback text (last error)
-_settings = None  # {"off": [ids]}; loaded on first use
+_settings = None  # {"off": [ids], "enabled_only": bool}; loaded on first use
 _session_off = None  # ids turned off for this session by ENV_OFF
 
 
@@ -43,12 +43,13 @@ def _load():
     global _settings, _session_off
     if _settings is not None:
         return
-    _settings = {"off": []}
+    _settings = {"off": [], "enabled_only": False}
     try:
         with open(_settings_path(), encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data.get("off"), list):
             _settings["off"] = [i for i in data["off"] if isinstance(i, str)]
+        _settings["enabled_only"] = data.get("enabled_only") is True
     except (OSError, ValueError, AttributeError):
         pass
     env = os.environ.get(ENV_OFF, "").strip()
@@ -207,10 +208,43 @@ def _shown(f):
     return f.package is not None
 
 
+def _get_enabled_only(self):
+    _load()
+    return _settings["enabled_only"]
+
+
+def _set_enabled_only(self, value):
+    _load()
+    _settings["enabled_only"] = bool(value)
+    _save()
+
+
+def _listed(props):
+    """Features in the list: locked rows first, each group by name; then search and Enabled Only.
+
+    Enabled Only keeps locked rows and every feature that is switched on, also one that failed to
+    start, so errors are never hidden."""
+    search = props.search.casefold()
+    rows = sorted((f for f in FEATURES if _shown(f)), key=lambda f: (f.switch, f.name.casefold()))
+    if props.enabled_only:
+        rows = [f for f in rows if is_on(f.id)]
+    if search:
+        rows = [f for f in rows
+                if search in f.name.casefold() or search in f.summary.casefold()]
+    return rows
+
+
 _props = {f.id: _switch_prop(f) for f in FEATURES if f.switch}
 # Expanded rows (not saved).
 _props.update({"show_" + f.id: BoolProperty(name="Show Details") for f in FEATURES if _shown(f)})
 _props["show_list"] = BoolProperty(name="Brew Features", default=True)
+# Like Blender's add-on search: the text is not saved, Enabled Only is (hr_features.json).
+_props["search"] = StringProperty(
+    name="Search", description="Show only features whose name or description contains this text",
+    options={'TEXTEDIT_UPDATE'})
+_props["enabled_only"] = BoolProperty(
+    name="Enabled Only", description="Show only features that are switched on",
+    get=_get_enabled_only, set=_set_enabled_only)
 HR_FeaturesProps = type("HR_FeaturesProps", (PropertyGroup,), {"__annotations__": _props})
 
 
@@ -278,9 +312,15 @@ def draw_list(self, context):
     header.prop(props, "show_list", emboss=False,
                 icon='DOWNARROW_HLT' if props.show_list else 'RIGHTARROW')
     if props.show_list:
-        for feature in FEATURES:
-            if _shown(feature):
-                _draw_row(col, context, props, feature)
+        # Drawn like Blender's add-on search row (bl_pkg addons_panel_draw).
+        split = col.split(factor=0.5)
+        split.row().prop(props, "search", text="", icon='VIEWZOOM', placeholder="Search Features")
+        split.row().prop(props, "enabled_only", text="Enabled Only")
+        rows = _listed(props)
+        for feature in rows:
+            _draw_row(col, context, props, feature)
+        if not rows:
+            col.label(text="No features match.")
         row = col.row()
         row.alignment = 'RIGHT'
         row.operator(HR_FEATURES_OT_copy_report.bl_idname, text="Copy Report for All",

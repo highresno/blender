@@ -6,7 +6,10 @@
 - Depends on: nothing. Every switchable feature depends on it.
 
 ## What
-Brew Features sits at the top of Preferences › Add-ons, above Blender's add-on list. Each
+Brew Features sits at the top of Preferences › Add-ons, above Blender's add-on list. Under its
+heading is a search row drawn like Blender's add-on search: "Search Features" (matches name and
+description, not saved) and "Enabled Only" (saved; keeps locked rows and every feature switched
+on, also one that failed to start). Rows are sorted by name, locked (Always on) rows first. Each
 feature is a collapsed row: arrow, switch (or a lock for always-on features), name and state (On,
 Off, Off for this session, Failed to start, Always on). Expanded, a row shows one line on what the
 feature does, which features it uses or is used by ("Uses: Preview Active", "Used by:
@@ -35,14 +38,14 @@ time. See docs/decisions/0001-features-are-registered.md.
 - Check: `scripts/fork/check_features.py` (run by the Stop hook in `.claude/settings.json`).
 - Touches other features: the last lines of each switchable feature's `__init__.py` (`register,
   unregister = hr_features.gate(...)`, marked `fork: hr_features`).
-- Settings and data: `<config>/hr_features.json` (`{"off": [ids]}`) in each channel's user folder.
+- Settings and data: `<config>/hr_features.json` (`{"off": [ids], "enabled_only": bool}`) in each channel's user folder.
 
 ## Commits
 `git log --grep "Feature: hr_features"`.
 
 ## Debug
 - A feature shows "Off" but should be on: check `hr_features.json` and `BLENDER_HR_FEATURES_OFF`.
-- A feature does not appear: its id is missing in `registry.py`; `gate()` raises KeyError for an
+- A feature does not appear: clear the search and untick Enabled Only; or its id is missing in `registry.py`; `gate()` raises KeyError for an
   unknown id.
 - Errors inside timers and handlers only show if the feature calls
   `hr_features.report_error("<id>")` in its `except` block.
@@ -57,7 +60,7 @@ time. See docs/decisions/0001-features-are-registered.md.
   checked (`git fetch --unshallow`).
 
 ## On sync
-Check that Preferences still has the `addons` context and `WindowManager.clipboard`.
+Check that Preferences still has the `addons` context and `WindowManager.clipboard`, and that `UILayout.prop` still takes `placeholder` (used by the search field).
 
 ## Remove
 Not meant to be removed. If ever: replace `hr_features.gate(...)` in each feature with plain
