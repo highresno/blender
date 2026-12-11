@@ -14,14 +14,23 @@ digits grow for the whole group (01 under 10, 001 from 10, 0001 from 100) or are
 names typed by hand are never touched; old files are left as they are until something in them is
 copied. The renaming is its own undo step, and undo/redo step over the in-between `.001` state.
 
-Scene prefix (2026-12-10): after Scene › New › Full Copy, everything the copy made that would be
-`Name.001` (objects, collections, object data, lights, cameras, world, line styles ...) gets the
-new scene's name in front: `Cube_01` becomes `Bad_02_Cube_01`, keeping the original's number. The
-scene gets the next free name in its group (`Bad` -> `Bad_02`), then a dialog asks for its name;
-OK renames the scene and the prefix (only names still starting with the old prefix). The original
-scene is not touched. A copy of a copy adds a prefix (`Gang_Bad_Cube_01`). Renaming the scene
-later does not change the prefix. New, Copy Settings and Linked Copy get no prefix. Setting:
-"Scene Prefix on Full Copy".
+Scene Prefix (2026-12-11): a switch per scene in the Outliner header (scene icon, View Layer and
+Scenes modes), saved in the .blend, off by default. On: objects, collections, their data (mesh,
+light, camera ...) and the scene's World that belong to this scene only get its name in front:
+`Bad_Cube_01`. New things get it automatically; names typed by hand do not, until the Update
+button next to the switch (also typed names). Renaming the scene renames the prefixes. Things in
+more than one scene get no prefix (it is taken off when an object is linked into a second scene).
+Off takes the prefixes away again; a clash is numbered (`Cube_01`, `Cube_02`). Each data-block
+remembers the prefix it was given (`ID.hr_prefix`, hidden), so no scene-name history is needed and
+a name that merely starts with `Bad_` is never touched; typing the prefix away by hand drops it.
+Materials, node groups and linked/override/asset data are never prefixed.
+
+Full Copy (Scene › New › Full Copy, setting "Scene Prefix on Full Copy"): the new scene gets the
+next free name in its group (`Bad` -> `Bad_02`), Scene Prefix is switched on in it, and a dialog
+asks for its name. Everything copied gets one prefix, replacing the original's (`Bad_Cube_01` ->
+`Gang_Cube_01`). The original scene is not touched. New, Copy Settings and Linked Copy are left
+alone. (On 2026-12-10 a first version stacked prefixes and did not follow renames; Magnus merged
+it into Scene Prefix on 2026-12-11.)
 
 History: scene tags (`Name@Scene`, phase 2, `d4a258b9`) and their grey display in C++ (phase 3,
 `8b8f3487`, `0881f1ab`, with `source/blender/editors/include/HR_scene_tag.hh`) were removed on 2026-12-10 at Magnus's request: too complex and it broke
@@ -33,13 +42,15 @@ Plan: https://claude.ai/artifact/M3PqBcTk6mYVVosE71DZgs
 
 ## Files
 - Python: `scripts/startup/hr_naming/` (`__init__.py` handlers, timer, Renumber operator,
-  settings drawn in the Brew Features row; `scene_copy.py` full-copy prefix and its name dialog; `rules.py` naming rules without bpy).
+  settings drawn in the Brew Features row; `scene_prefix.py` Scene Prefix
+  switch, ownership and renaming; `scene_copy.py` Full Copy detection and its name dialog; Outliner
+  header button appended to `OUTLINER_HT_header` from Python; `rules.py` naming rules without bpy).
 - Upstream edits: none. Blender's own unique-name code (`main_namemap.cc`) is unchanged and still
   makes `.001`, which is renamed right after.
 - Settings and data: Brew Features › Duplicate Names row (Number Duplicates, Delimiter, Digits,
   Data Follows Object, which kinds of data), stored in `<config>/hr_naming.json` in each channel's
   user folder (`%LOCALAPPDATA%\BlenderBrew\data\experimental\config`, Stable:
-  `...\data\stable\config`). Nothing is written to .blend files except the names.
+  `...\data\stable\config`). Saved in .blend files: the names, `Scene.hr_scene_prefix` and `ID.hr_prefix` (Python properties).
 
 ## Commits
 `git log --grep "Feature: hr_naming"`; before trailers: `3fa46eed` (numbering), `9a2dfabc`
@@ -50,9 +61,14 @@ files they touched are back to upstream).
 - Runs: Shift+D on an object gives `Name_01`/`Name_02`; Brew Features shows "On".
 - Not tested on screen yet: undo/redo, Shift+D drag, the Full Copy name dialog (opened from the
   timer with a window override; if it does not show, the suggested name `Bad_02` stays).
+- Scene Prefix runs in the same timer: it re-checks when a scene is renamed or switched, or its
+  object, collection or world count changes (`scene_prefix.signature()`), or data-blocks are added.
+  Swapping objects between scenes without changing counts waits for the next change or Update.
+  Taking a prefix off can rename another scene's item in the clash (Stol -> Stol_01, Stol_02).
 - Full copy is recognised as: exactly one new scene with a `.001` name whose objects are new.
   Undo after the dialog undoes the rename first, then the prefix and copy.
-- Switch off: no renaming at all, and nothing stays active (no C++). Names already given stay.
+- Switch off: no renaming at all, and nothing stays active (no C++). Names already given stay,
+  prefixes included; `hr_scene_prefix`/`hr_prefix` stay in files as plain custom properties.
 
 ## On sync
 Check that `Window.modal_operators`, `ID.session_uid`, the `undo_post`/`redo_post`/
@@ -63,4 +79,6 @@ upstream changes the `.001` format (`id_name_final_build`), update `BLENDER_SUFF
 ## Remove
 In one commit: delete `scripts/startup/hr_naming/`, remove the rows in `hr_features/registry.py`,
 `GLOSSARY.md` and `UPSTREAM.md`, and delete this file. Optionally delete `hr_naming.json` from both
-config folders. Names already given (`Name_01`) stay in saved files as plain names.
+config folders. Names already given (`Name_01`, `Bad_Cube_01`) stay in saved files as plain names; to take the
+prefixes off first, switch Scene Prefix off in each scene before removing. `hr_scene_prefix` and
+`hr_prefix` remain as custom properties (harmless; delete in Custom Properties if wanted).

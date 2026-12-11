@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: hr_naming. Full Copy of a scene: everything the copy made (what would be Cube.001) gets the
-# new scene's name as a prefix, Cube_01 -> Bad_Cube_01, and a dialog asks for the scene's name.
-# The original scene is not touched. A copy of a copy adds a prefix: Gang_Bad_Cube_01.
+# new scene's name as a prefix (Cube_01 -> Bad_02_Cube_01): the new scene gets Scene Prefix switched
+# on (scene_prefix.py), and a dialog asks for its name. The original scene is not touched. A copy
+# of a copy replaces the prefix: Bad_Cube_01 -> Gang_Cube_01.
 # Doc: docs/features/hr_naming.md.
 
 import bpy
@@ -10,19 +11,18 @@ from bpy.types import Operator
 
 from . import rules
 
-PREFIX_DELIM = "_"
+from .scene_prefix import DELIM as PREFIX_DELIM
 
 
 class Pending:
-    """The last full copy, for the name dialog: scene uid, prefix given, renamed IDs."""
+    """The last full copy, for the name dialog."""
     scene_uid = None
     prefix = ""
-    ids = []  # [(attr, session_uid)]
 
 
-def find(known, attrs, eligible):
+def find(known, eligible):
     """A full copy since the last snapshot: one new scene with a Blender suffix whose objects are
-    new. Returns (scene, [(attr, id)]) with every new .001 ID it made, or None."""
+    new. Returns the scene or None."""
     old_scenes = known.get("scenes")
     if old_scenes is None:
         return None
@@ -35,15 +35,7 @@ def find(known, attrs, eligible):
     old_obs = known.get("objects", set())
     if not any(o.session_uid not in old_obs for o in scene.objects):
         return None  # New, Copy Settings or Linked Copy: nothing was copied.
-    ids = []
-    for attr in attrs:
-        if attr == "scenes":
-            continue
-        k = known.get(attr, set())
-        for i in getattr(bpy.data, attr, ()):
-            if i.session_uid not in k and eligible(i) and rules.BLENDER_SUFFIX.match(i.name):
-                ids.append((attr, i))
-    return scene, ids
+    return scene
 
 
 def suggest(parser, scene, digits):
@@ -56,45 +48,22 @@ def suggest(parser, scene, digits):
     return parser.build(root, n, width)
 
 
-def _core(name):
-    m = rules.BLENDER_SUFFIX.match(name)
-    return m.group("base") if m else name
-
-
-def apply(scene, ids, name):
-    """Name the scene and prefix the IDs. Returns {(attr, uid): old_name}."""
-    old = {("scenes", scene.session_uid): scene.name}
+def apply(scene, name):
+    """Name the new scene and switch its Scene Prefix on; scene_prefix.sync() then gives every copy
+    the prefix (replacing the original scene's prefix, if it had one)."""
     scene.name = name
-    prefix = scene.name
-    for attr, i in ids:
-        old[(attr, i.session_uid)] = i.name
-        i.name = prefix + PREFIX_DELIM + _core(i.name)
+    scene.hr_scene_prefix = True
     Pending.scene_uid = scene.session_uid
-    Pending.prefix = prefix
-    Pending.ids = [(attr, i.session_uid) for attr, i in ids]
-    return old
-
-
-def _lookup(attr, uid):
-    for i in getattr(bpy.data, attr, ()):
-        if i.session_uid == uid:
-            return i
-    return None
+    Pending.prefix = scene.name
 
 
 def rename(new_name):
-    """Change the scene's name and the prefix it gave (only names still starting with it)."""
-    scene = _lookup("scenes", Pending.scene_uid)
-    if scene is None or not new_name or new_name == Pending.prefix:
+    """Rename the scene from the dialog; the prefixes follow through scene_prefix.sync()."""
+    scene = next((s for s in bpy.data.scenes if s.session_uid == Pending.scene_uid), None)
+    if scene is None or not new_name or new_name == scene.name:
         return False
-    old_start = Pending.prefix + PREFIX_DELIM
     scene.name = new_name
-    prefix = scene.name
-    for attr, uid in Pending.ids:
-        i = _lookup(attr, uid)
-        if i is not None and i.name.startswith(old_start):
-            i.name = prefix + PREFIX_DELIM + i.name[len(old_start):]
-    Pending.prefix = prefix
+    Pending.prefix = scene.name
     return True
 
 
@@ -129,6 +98,4 @@ class HR_NAMING_OT_name_scene_copy(Operator):
             return {'CANCELLED'}
         if not rename(name):
             return {'CANCELLED'}
-        from . import snapshot  # the package, loaded by now
-        snapshot()
         return {'FINISHED'}

@@ -25,8 +25,8 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Updates | `hr_update` | `scripts/startup/hr_update/`, `scripts/fork/hr.ps1` | Round button in the top bar and its popover. |
 | Stable / Experimental | `E.STABLE` / `E.EXPERIMENTAL` (channel) | `scripts/startup/hr_update/engine.py` | Branches `main` / `experimental`. |
 | Blender Brew <version> | `BLENDER_HR_APP_NAME` | `scripts/fork/hr.ps1` | App name. Old: BlenderM, Blender HR. |
-| Duplicate Names | `hr_naming` | `scripts/startup/hr_naming/` | `Name_01` instead of `Name.001`; Full Copy of a scene prefixes copies with the scene name. |
-| Scene prefix | `scene_copy.py` | `scripts/startup/hr_naming/` | Full Copy of a scene puts the new scene's name in front of every copied name: `Bad_02_Cube_01`. Part of Duplicate Names. |
+| Duplicate Names | `hr_naming` | `scripts/startup/hr_naming/` | `Name_01` instead of `Name.001`; Scene Prefix puts the scene's name in front. |
+| Scene Prefix | `Scene.hr_scene_prefix`, `ID.hr_prefix`, `scene_prefix.py` | `scripts/startup/hr_naming/` | Switch per scene (Outliner header) that puts the scene's name in front of what belongs only to that scene: `Bad_Cube_01`; follows scene renames. Full Copy switches it on in the copy. Part of Duplicate Names. |
 | Node Layout | `hr_node_straighten` | `scripts/startup/hr_node_straighten/` | Shift+E pie in the node editor: Clean Up, Straighten Links, Space Horizontally, Space Vertically. |
 | Preview Active | `hr_node_preview` | `scripts/startup/hr_node_preview/` | Alt+V; helper nodes carry `hr_preview`. |
 | Node Previews | `hr_node_thumbnails` | `scripts/startup/hr_node_thumbnails/` | Alt+H; picture (Shader) or value text (Geometry Nodes) above every node. Not the same as Preview Active. |

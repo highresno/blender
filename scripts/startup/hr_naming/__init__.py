@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: Magnus's duplicate names. Copies are numbered Stol_01, Stol_02 (the original too) instead of
 # Stol, Stol.001; the width grows for the whole group (01, 001, 0001) or is fixed. Object data
-# follows its object's name. Full Copy of a scene prefixes the copies with the scene's name
-# (scene_copy.py). Settings: Preferences › Add-ons › Brew Features › Duplicate Names.
+# follows its object's name. Scene Prefix (Outliner header, scene_prefix.py) puts the scene's name
+# in front of what belongs to one scene; Full Copy switches it on in the copy (scene_copy.py).
+# Settings: Preferences › Add-ons › Brew Features › Duplicate Names.
 # Doc: docs/features/hr_naming.md.
 
 import json
@@ -13,7 +14,7 @@ from bpy.app.handlers import persistent
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Operator, PropertyGroup
 
-from . import rules, scene_copy
+from . import rules, scene_copy, scene_prefix
 
 ACTIVE = (not bpy.app.background) or bool(os.environ.get("HR_NAMING_FORCE"))
 
@@ -124,8 +125,8 @@ class HR_NamingProps(PropertyGroup):
                                "Object data (mesh, camera, light ...) used by one object gets "
                                "the object's name")
     scene_prefix: _bool("scene_prefix", "Scene Prefix on Full Copy",
-                         "Full Copy of a scene asks for its name and puts it in front of the "
-                         "name of everything copied: Bad_Cube_01")
+                         "Full Copy of a scene asks for its name and switches Scene Prefix on in "
+                         "the new scene, so everything copied gets the name in front: Bad_Cube_01")
     objects: _bool("objects", "Objects", "Number duplicated objects")
     collections: _bool("collections", "Collections", "Number duplicated collections")
     data: _bool("data", "Object Data", "Number duplicated meshes, cameras, lights and other data")
@@ -145,6 +146,7 @@ class _S:
     busy = False
     batches = []     # [{(attr, uid): old_name}] for undo/redo chaining
     chain = None     # "undo" / "redo" waiting in a timer
+    sig = ()         # scene_prefix.signature() at the last snapshot or prefix step
     ready = False    # a snapshot exists (bpy.data is not readable while startup scripts load)
 
 
@@ -191,6 +193,7 @@ def snapshot():
             for i in coll:
                 S.names[(attr, i.session_uid)] = i.name
             S.counts[attr] = len(coll)
+    S.sig = scene_prefix.signature()
     S.ready = True
 
 
@@ -324,26 +327,46 @@ def process(renumber_ids=None):
         S.busy = False
 
 
+def _counts_changed():
+    return any(len(getattr(bpy.data, a, ())) != c for a, c in S.counts.items())
+
+
 def scene_copy_step():
-    """A Full Copy of a scene since the last snapshot: prefix what it made (Bad_Cube_01).
-    Returns {(attr, uid): old_name}, empty if there was none."""
+    """A Full Copy of a scene since the last snapshot: give the new scene the next free name and
+    switch its Scene Prefix on, so prefix_step() prefixes what it made. Returns {(attr, uid):
+    old_name}, empty if there was none."""
     if not SETTINGS["scene_prefix"] or S.busy or not S.ready:
         return {}
-    attrs = [a for cat_attrs in CATEGORIES.values() for a in cat_attrs]
-    found = scene_copy.find(S.known, attrs, eligible)
-    if not found:
+    scene = scene_copy.find(S.known, eligible)
+    if scene is None:
+        return {}
+    old = scene.name
+    parser = rules.Parser(SETTINGS["delimiter"])
+    scene_copy.apply(scene, scene_copy.suggest(parser, scene, SETTINGS["digits"]))
+    return {("scenes", scene.session_uid): old}
+
+
+def prefix_step(force=()):
+    """Scene Prefix: bring prefixes in line after scenes were renamed or switched, or things were
+    added or moved. force: scene uids whose things all get the prefix. Does not snapshot, so
+    process() still sees what is new. Returns {(attr, uid): old_name}."""
+    if S.busy or not S.ready:
+        return {}
+    sig = scene_prefix.signature()
+    was_on = {e[0] for e in S.sig if e[2]}
+    now_on = {e[0] for e in sig if e[2]}
+    if not was_on and not now_on:
+        S.sig = sig
+        return {}
+    if sig == S.sig and not force and not _counts_changed():
         return {}
     S.busy = True
     try:
-        scene, ids = found
-        parser = rules.Parser(SETTINGS["delimiter"])
-        renamed = scene_copy.apply(scene, ids,
-                                   scene_copy.suggest(parser, scene, SETTINGS["digits"]))
-        if SETTINGS["data_follows_object"]:
-            renamed.update(_follow_data([i for a, i in ids if a == "objects"]))
+        renamed, clashes = scene_prefix.sync(S.known, eligible, force=set(force) | (now_on - was_on))
+        S.renamed.extend(clashes)  # numbered by process()
+        S.sig = scene_prefix.signature()
         return renamed
     finally:
-        snapshot()
         S.busy = False
 
 
@@ -434,7 +457,8 @@ def _modal_running():
 
 
 def tick():
-    if not SETTINGS["enabled"] or S.chain:
+    numbering = SETTINGS["enabled"]
+    if S.chain:
         return 0.5
     try:
         if not S.ready:
@@ -443,7 +467,12 @@ def tick():
         if _modal_running():
             return 0.2
         copied = scene_copy_step()
-        renamed = copied or process()
+        renamed = dict(copied)
+        renamed.update(prefix_step())
+        if numbering:
+            renamed.update(process())
+        elif renamed or _counts_changed():
+            snapshot()
     except Exception:  # never let the timer die
         hr_features.report_error("hr_naming")
         return 1.0
@@ -493,6 +522,38 @@ class HR_NAMING_OT_renumber(Operator):
         return {'FINISHED'}
 
 
+class HR_NAMING_OT_scene_prefix_update(Operator):
+    """Give everything that belongs only to this scene its prefix, also names typed by hand"""
+    bl_idname = "hr_naming.scene_prefix_update"
+    bl_label = "Update Scene Prefix"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene is not None and context.scene.hr_scene_prefix
+
+    def execute(self, context):
+        if not S.ready:
+            snapshot()
+        renamed = prefix_step(force={context.scene.session_uid})
+        if SETTINGS["enabled"]:
+            renamed.update(process())
+        snapshot()
+        self.report({'INFO'}, "Renamed {} item{}".format(len(renamed), "" if len(renamed) == 1 else "s"))
+        return {'FINISHED'}
+
+
+def draw_outliner_header(self, context):
+    space = context.space_data
+    if space.display_mode not in {'VIEW_LAYER', 'SCENES'} or context.scene is None:
+        return
+    row = self.layout.row(align=True)
+    row.prop(context.scene, "hr_scene_prefix", text="", icon='SCENE_DATA')
+    sub = row.row(align=True)
+    sub.active = context.scene.hr_scene_prefix
+    sub.operator(HR_NAMING_OT_scene_prefix_update.bl_idname, text="", icon='FILE_REFRESH')
+
+
 def _draw_settings(layout, context):
     # Drawn in this feature's row in Brew Features (Preferences › Add-ons).
     p = context.window_manager.hr_naming
@@ -511,7 +572,6 @@ def _draw_settings(layout, context):
                                              example.build("Chair", 2, w)))
     col.separator()
     col.prop(p, "data_follows_object")
-    col.prop(p, "scene_prefix")
     col.separator()
     sub = col.column(heading="Number")
     sub.prop(p, "objects")
@@ -519,6 +579,8 @@ def _draw_settings(layout, context):
     sub.prop(p, "data")
     sub.prop(p, "materials")
     sub.prop(p, "other")
+    layout.separator()
+    layout.prop(p, "scene_prefix")
 
 
 def draw_menu(self, context):
@@ -529,7 +591,8 @@ def draw_menu(self, context):
 MENUS = ("OUTLINER_MT_object", "OUTLINER_MT_collection", "OUTLINER_MT_context_menu",
          "OUTLINER_MT_id_data")
 
-classes = (HR_NamingProps, HR_NAMING_OT_renumber, scene_copy.HR_NAMING_OT_name_scene_copy)
+classes = (HR_NamingProps, HR_NAMING_OT_renumber, scene_copy.HR_NAMING_OT_name_scene_copy,
+           HR_NAMING_OT_scene_prefix_update)
 
 HANDLERS = (
     ("load_post", _on_load),
@@ -546,6 +609,8 @@ def _register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.WindowManager.hr_naming = bpy.props.PointerProperty(type=HR_NamingProps)
+    scene_prefix.register_props()
+    bpy.types.OUTLINER_HT_header.append(draw_outliner_header)
     for name in MENUS:
         menu = getattr(bpy.types, name, None)
         if menu:
@@ -569,6 +634,8 @@ def _unregister():
         menu = getattr(bpy.types, name, None)
         if menu:
             menu.remove(draw_menu)
+    bpy.types.OUTLINER_HT_header.remove(draw_outliner_header)
+    scene_prefix.unregister_props()
     del bpy.types.WindowManager.hr_naming
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
