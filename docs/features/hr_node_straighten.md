@@ -111,8 +111,7 @@ Touches other features, Remove, checklist).
 `hr_node_snap` (Node Snapping) reads X/Y Spacing from `WindowManager.hr_straighten`; without
 Node Layout it falls back to 40 / 20 px, so it can stay. Remove `uses=("hr_node_straighten",)`
 from its row in `registry.py` (the check fails otherwise), and set its doc's Depends on line to
-nothing and its "Touches other features" line to none. `hr_contextual_search` lists
-`node.hr_clean_up` / `node.hr_straighten_links` as optional rows and leaves them out on its own.
+nothing and its "Touches other features" line to none.
 (Trial removal 2026-12-12: check passed after these steps.)
 
 Checklist (`python3 scripts/fork/feature.py files hr_node_straighten` lists the same):

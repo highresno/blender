@@ -12,3 +12,4 @@ The feature doc's Remove checklist (`feature.py checklist <id>`) names all three
 
 | Id | Name | Removed | Why | Last commit with it |
 | --- | --- | --- | --- | --- |
+| `hr_contextual_search` | Contextual Search | 2026-12-12 | Magnus took it out of Brew; F3 search moves to Ctrl+Space instead (`hr_keymap_tweaks`). Deleted `source/blender/editors/interface/templates/interface_template_search_menu_hr.hh`; `interface_template_search_menu.cc` is back to upstream. `<config>/hr_contextual_search.json` is left on disk (unused). | 403b485d |
