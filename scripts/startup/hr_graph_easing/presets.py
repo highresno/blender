@@ -12,6 +12,10 @@ import os
 
 import bpy
 
+import hr_features
+
+FEATURE = "hr_graph_easing"
+
 STARTERS = (
     ("Linear", (1.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0)),
     ("Easy Ease", (0.333, 0.0, 0.667, 1.0)),
@@ -47,17 +51,27 @@ def get():
     global _presets
     if _presets is None:
         loaded = None
+        path = _path()
         try:
-            with open(_path(), encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 raw = json.load(f)
             if isinstance(raw, dict) and isinstance(raw.get("presets"), list):
                 loaded = [p for p in map(_valid, raw["presets"]) if p]
-        except (OSError, ValueError):
+        except FileNotFoundError:
             pass
+        except (OSError, ValueError):
+            hr_features.report_error(FEATURE)
         if loaded is None:
-            loaded = [{"name": n, "curve": list(c)} for n, c in STARTERS]
-            _presets = loaded
+            # No file yet, or a broken one: keep a broken file as .bad (it may hold Magnus's
+            # presets) before the starter presets are written over it.
+            if os.path.exists(path):
+                try:
+                    os.replace(path, path + ".bad")
+                except OSError:
+                    hr_features.report_error(FEATURE)
+            _presets = [{"name": n, "curve": list(c)} for n, c in STARTERS]
             save()
+            return _presets
         _presets = loaded
     return _presets
 
@@ -67,10 +81,13 @@ def save():
     try:
         path = _path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
+        # Write a temporary file and swap it in, so a crash mid-save cannot empty the presets.
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"presets": _presets}, f, indent=1)
+        os.replace(tmp, path)
     except OSError:
-        pass
+        hr_features.report_error(FEATURE)
 
 
 def add(name, curve):

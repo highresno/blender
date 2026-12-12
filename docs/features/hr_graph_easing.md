@@ -67,7 +67,10 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   - `source/blender/editors/interface/CMakeLists.txt`: the three new files.
   - `source/blender/makesrna/intern/rna_ui_api.cc`: `UILayout.template_hr_easing(data, property)`.
 - Settings and data: presets in `<config>/hr_graph_easing.json` (`{"presets": [{"name",
-  "curve": [x1, y1, x2, y2]}]}`), each channel its own. The graph values live on the window
+  "curve": [x1, y1, x2, y2]}]}`), each channel its own (`data\stable\config`,
+  `data\experimental\config`). Saved through a `.tmp` file that is swapped in, so a crash
+  cannot empty it; a file that cannot be read is kept as `hr_graph_easing.json.bad` before the
+  starter presets are written. The graph values live on the window
   manager (not saved). Keyframes changed by it are saved in the .blend like any edit.
 - Touches other features: none. Adds two entries to Blender's button right-click menu
   (`UI_MT_button_context_menu.append`), shown only on preset tiles.
@@ -80,7 +83,9 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   tab. "This build has no easing graph yet" in Brew Features: the Python is newer than the
   build; update and restart. The check asks `UILayout.bl_rna.functions` (a first version used
   `hasattr(bpy.types.UILayout, ...)`, which is always False for layout functions).
-- Errors from the live update, sliders and undo timer go to Brew Features › Copy Report.
+- Errors from the live update, sliders, undo timer and reading or saving the presets file go
+  to Brew Features › Copy Report. Presets suddenly back to the five starters: look for
+  `<config>/hr_graph_easing.json.bad` (the old file, which could not be read).
 - How live works: the panel's draw reads the reference key and writes it to
   `WindowManager.hr_graph_easing.curve` without applying (a guard flag); the C++ widget writes
   the property on every mouse move and applies it like a curve button, which runs the
@@ -113,7 +118,8 @@ Delete `scripts/startup/hr_graph_easing/`, the three own C++ files above, the
 `fork: hr_graph_easing` lines in `UI_interface_c.hh`, `interface_handlers.cc`,
 `interface_widgets.cc`, `CMakeLists.txt` and `rna_ui_api.cc` (or `git revert` the commits), the
 rows in `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, and this file. Delete
-`<config>/hr_graph_easing.json`. Keys already eased keep their Free handles in saved files
+`<config>/hr_graph_easing.json` (and `.bad` / `.tmp` next to it, if any) in both channels'
+config folders. Keys already eased keep their Free handles in saved files
 (plain Blender data).
 
 Checklist (`python3 scripts/fork/feature.py files hr_graph_easing` lists the same):
