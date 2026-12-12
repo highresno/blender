@@ -1213,9 +1213,10 @@ enum eSpace_Type : char {
   SPACE_STATUSBAR = 22,
   SPACE_SPREADSHEET = 23,
   SPACE_PROJECT = 24,
-  /* fork: hr_paint_layers. Brew's Layers editor (editors/space_hr_layers). A high number so a
-   * new upstream editor never gets the same one. */
-  SPACE_HR_LAYERS = 64
+  /* fork: hr_paint_layers. Brew's Layers editor (editors/space_hr_layers). Far above upstream's
+   * last number so a new upstream editor won't take it, and below 32 because space types are
+   * used as bits (`1 << spacetype`). Was 64 until 2026-12-12 (see direct_link_area). */
+  SPACE_HR_LAYERS = 31
 
 #define SPACE_TYPE_NUM (SPACE_HR_LAYERS + 1) /* fork: hr_paint_layers */
 };

@@ -27,6 +27,8 @@
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 
+#include "hr_layers_versioning.hh" /* fork: hr_paint_layers */
+
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
@@ -1681,6 +1683,9 @@ static void direct_link_area(BlendDataReader *reader, ScrArea *area)
         return space_type ? size_t(space_type->struct_size) : sizeof(SpaceLink);
       });
   BLO_read_struct_list(reader, ARegion, &(area->regionbase));
+
+  /* fork: hr_paint_layers. Layers was space type 64 in Experimental files before 2026-12-12. */
+  hr_layers_version_space_type(area);
 
   /* The first space data is the active one, its type must match the area space type. If it
    * failed to read, leave the area empty. Files before 2.50 can have areas without space data

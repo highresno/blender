@@ -41,9 +41,15 @@ and drop in v1, Color only first, workspaces untouched.
   `source/blender/editors/space_hr_layers/CMakeLists.txt`: the editor shell (header region + panel region, redraw on scene, object,
   material, node, image, brush changes). Its space data is a plain `SpaceLink` (no DNA struct).
   When no Python is registered it shows only the editor type menu and "Layers is switched off".
+- C++ (own file): `source/blender/blenkernel/intern/hr_layers_versioning.hh`: reading a file,
+  turns the old space type 64 (Experimental files before 2026-12-12) into `SPACE_HR_LAYERS`.
 - Upstream edits (`fork: hr_paint_layers`):
-  - `source/blender/makesdna/DNA_space_enums.h`: `SPACE_HR_LAYERS = 64` and `SPACE_TYPE_NUM`.
-    64, not 25, so a new upstream editor never gets our number.
+  - `source/blender/makesdna/DNA_space_enums.h`: `SPACE_HR_LAYERS = 31` and `SPACE_TYPE_NUM`.
+    31, not 25, so a new upstream editor won't take our number; below 32 because space types
+    are used as bits (`1 << area->spacetype` in the tool system). It was 64 until 2026-12-12
+    (a shift by 64 is undefined in C++).
+  - `source/blender/blenkernel/intern/screen.cc`: includes `hr_layers_versioning.hh` and calls
+    `hr_layers_version_space_type(area)` in `direct_link_area()` (old files with 64).
   - `source/blender/makesrna/intern/rna_space.cc`: `BREW_LAYERS` item ("Layers") in
     `rna_enum_space_type_items` (Editor Type menu, `bl_space_type`).
   - `source/blender/editors/CMakeLists.txt`: `add_subdirectory(space_hr_layers)`.
@@ -85,10 +91,10 @@ and drop in v1, Color only first, workspaces untouched.
   (`engine.installed_by_brew()`). Only that one is disabled when the feature is switched off.
 - Buttons with Shift open Ucupaint's dialog; our wrapper then ends with CANCELLED and Ucupaint's
   operator makes its own undo step on OK.
-- C++: `SPACE_HR_LAYERS = 64` is used in `1 << area->spacetype` tool-system masks
-  (`wm_toolsystem.cc`, `area.cc`, `wm_draw.cc`, `wm_event_system.cc`): undefined in C++ (shift
-  of a 32-bit int by 64). On x64 it gives bit 0 (no tools), which is the wanted answer; see the
-  audit report (brew-audit/paint-layers.md) before changing the number.
+- C++: space types are used as bits (`1 << area->spacetype` in `wm_toolsystem.cc`, `area.cc`,
+  `wm_draw.cc`, `wm_event_system.cc`), so `SPACE_HR_LAYERS` must stay below 32. A Layers area
+  from an older Experimental file (64) is renamed on read; if it opens as a 3D Viewport, check
+  `hr_layers_version_space_type()`.
 - Official Blender (5.3) opening a file saved with a Layers area shows that area as a 3D
   Viewport; the file is otherwise fine.
 - Not seen on screen when written (built in the cloud): the whole editor's look.
@@ -98,7 +104,9 @@ and drop in v1, Color only first, workspaces untouched.
 
 ## On sync
 Check that `eSpace_Type` in `DNA_space_enums.h` still ends where we add `SPACE_HR_LAYERS` and
-that no upstream editor uses 64; that `rna_enum_space_type_items` still has `CLIP_EDITOR`; that
+that no upstream editor uses 31 (and that upstream still has fewer than 31 editors); that
+`direct_link_area()` in `blenkernel/intern/screen.cc` still reads `area->spacedata` before the
+active-space check (our call sits after `BLO_read_struct_list(... regionbase)`); that `rna_enum_space_type_items` still has `CLIP_EDITOR`; that
 `ED_spacetypes_init()` still calls `ED_spacetype_project()`; that `space_project.cc` (our
 template) still uses the same SpaceType callbacks (`create`, `free`, `init`, `duplicate`,
 `blend_write`, `ED_region_panels_*`, `ui::template_header`). Ucupaint: check that the pinned
@@ -107,14 +115,16 @@ purpose (`UCUPAINT_VERSION` in `engine.py`).
 
 ## Remove
 Delete `scripts/startup/hr_paint_layers/` (the whole folder, also an untracked `__pycache__`,
-or the check reports an unregistered `hr_` package) and `source/blender/editors/space_hr_layers/`,
-the `fork: hr_paint_layers` lines in the six upstream files above (no other feature edits them,
+or the check reports an unregistered `hr_` package), `source/blender/editors/space_hr_layers/`
+and `source/blender/blenkernel/intern/hr_layers_versioning.hh`,
+the `fork: hr_paint_layers` lines in the seven upstream files above (no other feature edits them,
 so `git checkout <root commit> -- <file>` restores each exactly; or `git revert` the commits),
 the row in `hr_features/registry.py`, the row in `UPSTREAM.md`, the four rows in `GLOSSARY.md`
 (Paint Layers; Layers (editor); Paint layer / Fill layer / Group; Ucupaint), and this file. The
-row in `docs/features/_removed.md` must name the two deleted C++ files by full path
+row in `docs/features/_removed.md` must name the three deleted C++ files by full path
 (`source/blender/editors/space_hr_layers/CMakeLists.txt`,
-`source/blender/editors/space_hr_layers/space_hr_layers.cc`). Tried 2026-12-12 on a scratch
+`source/blender/editors/space_hr_layers/space_hr_layers.cc`,
+`source/blender/blenkernel/intern/hr_layers_versioning.hh`). Tried 2026-12-12 on a scratch
 branch: then `git grep "fork: hr_paint_layers"`, `git grep "SPACE_HR_LAYERS\|BREW_LAYERS"` find
 nothing and the check passes. In Blender,
 disable and remove the Ucupaint add-on (or delete `<scripts>/addons/ucupaint/`). Saved files:
@@ -123,16 +133,18 @@ Ucupaint is installed; the material's node setup keeps rendering without it).
 
 Checklist (`python3 scripts/fork/feature.py files hr_paint_layers` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_paint_layers/`,
+  `source/blender/blenkernel/intern/hr_layers_versioning.hh`,
   `source/blender/editors/space_hr_layers/CMakeLists.txt`,
   `source/blender/editors/space_hr_layers/space_hr_layers.cc`, `docs/features/hr_paint_layers.md`.
-- [ ] Undo every `fork: hr_paint_layers` edit in: `source/blender/editors/CMakeLists.txt`,
-  `source/blender/editors/interface/resources.cc`,
+- [ ] Undo every `fork: hr_paint_layers` edit in: `source/blender/blenkernel/intern/screen.cc`,
+  `source/blender/editors/CMakeLists.txt`, `source/blender/editors/interface/resources.cc`,
   `source/blender/editors/space_api/CMakeLists.txt`,
   `source/blender/editors/space_api/spacetypes.cc`, `source/blender/makesdna/DNA_space_enums.h`,
   `source/blender/makesrna/intern/rna_space.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
 - [ ] Add a row to `docs/features/_removed.md` (`hr_paint_layers` in backticks, date, why; name the
-  deleted files `source/blender/editors/space_hr_layers/CMakeLists.txt`,
+  deleted files `source/blender/blenkernel/intern/hr_layers_versioning.hh`,
+  `source/blender/editors/space_hr_layers/CMakeLists.txt`,
   `source/blender/editors/space_hr_layers/space_hr_layers.cc`), commit, then run `python3
   scripts/fork/check_features.py`.
