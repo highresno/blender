@@ -150,6 +150,16 @@ def toggle_star(key, item_id):
     return starred
 
 
+def all_stars():
+    """[(context key, [item keys])], sorted by context."""
+    return sorted((k, list(v)) for k, v in data()["stars"].items())
+
+
+def unstar(key, item_id):
+    if item_id in stars(key):
+        toggle_star(key, item_id)
+
+
 def forget_learning():
     """Clear the ranking; stars stay."""
     data()["uses"] = {}

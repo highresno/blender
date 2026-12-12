@@ -215,6 +215,26 @@ class WM_OT_hr_contextual_search_forget(Operator):
         return {'FINISHED'}
 
 
+class WM_OT_hr_contextual_search_unstar(Operator):
+    """Remove this star (also one whose row no longer shows in the search)"""
+    bl_idname = "wm.hr_contextual_search_unstar"
+    bl_label = "Remove Star"
+    bl_options = {'INTERNAL'}
+
+    context_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, _context):
+        try:
+            usage.unstar(self.context_key, self.key)
+            usage.save()
+        except Exception:
+            hr_features.report_error(FEATURE)
+            self.report({'ERROR'}, "Could not save, see Brew Features")
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 # ---------------------------------------------------------------------------------------------
 # Learning from everything else: window_manager.operators (Blender keeps the last 32 registered),
 # only where the editor it ran in is certain (_context_key_for).
@@ -303,6 +323,22 @@ def _draw_settings(layout, _context):
     col.label(text="Ctrl+click a row to star it there.")
     col.label(text="{} starred rows, use learned in {} contexts.".format(starred, contexts_learned))
     col.operator(WM_OT_hr_contextual_search_forget.bl_idname)
+    # Every star, so one whose row no longer shows in the search (menu changed, add-on gone)
+    # can still be removed.
+    all_stars = usage.all_stars()
+    if all_stars:
+        col.separator()
+        col.label(text="Stars:")
+        for context_key, items in all_stars:
+            for item in items:
+                row = col.row(align=True)
+                label = suggestions.label_icon(item)[0] or item
+                row.label(text=label, icon='SOLO_ON')
+                row.label(text=context_key)
+                op = row.operator(WM_OT_hr_contextual_search_unstar.bl_idname, text="",
+                                  icon='X', emboss=False)
+                op.context_key = context_key
+                op.key = item
 
 
 classes = (
@@ -310,6 +346,7 @@ classes = (
     WM_OT_hr_contextual_search_pick,
     WM_OT_hr_contextual_search_run,
     WM_OT_hr_contextual_search_forget,
+    WM_OT_hr_contextual_search_unstar,
 )
 
 

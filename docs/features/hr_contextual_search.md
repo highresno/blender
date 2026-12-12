@@ -40,7 +40,8 @@ is unchanged.
   is open. Everything else (e.g. `object.*`, used from the 3D View, Properties and Outliner) is
   learned only when picked in the search. Scores halve every 14 days; a score below 0.01 (one
   use, about 3 months ago) is dropped when the file is saved.
-- Brew Features row: counts and *Forget Learning* (stars stay).
+- Brew Features row: counts, *Forget Learning* (stars stay) and every star with its context and
+  an X (`wm.hr_contextual_search_unstar`), so a star whose row no longer shows can be removed.
 
 ## Why
 Magnus wanted a Photoshop-like contextual bar (Ctrl+Q) and a command palette, then merged them
