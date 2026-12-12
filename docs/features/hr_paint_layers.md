@@ -13,6 +13,8 @@
 - Without layers on the material: **Start Layers** sets up Ucupaint on the material with only
   the Color channel (no dialog).
 - Above the list: blend mode (of the layer's Color channel) and Opacity of the active layer.
+  Start Layers makes no Alpha channel, and Ucupaint's `get_layer_color_alpha_ch_pairs()` finds
+  Color only through Alpha, so `ui._color_channel()` falls back to the first RGB channel.
 - One row per layer: eye (hide/show), thumbnail (image; color swatch for fill layers; folder for
   groups), a thumbnail per mask (click to paint the mask; click the layer thumbnail to go back
   to the layer), name (double-click to rename). Layers in a group are indented.
@@ -74,6 +76,19 @@ and drop in v1, Color only first, workspaces untouched.
 - Weak spots: thumbnails come from Blender's image previews and may lag behind painting; two
   Ucupaint copies (ours and one Magnus installs as an extension later) clash, keep one; Reload
   Scripts turns our Ucupaint off and on again.
+- Brew's Ucupaint is enabled in the channel's preferences (saved). With
+  `BLENDER_HR_FEATURES_OFF=all` (or ids) Paint Layers does not run, but Blender still loads that
+  Ucupaint from the preferences; switching the feature off in Brew Features disables it.
+- Ucupaint ships its own updater (Ucupaint's preferences). Updating there replaces the pinned
+  3.0.2 code but `.brew_pin.json` still says 3.0.2; don't use it, move the pin instead.
+- Which Ucupaint is "ours": the `ucupaint` add-on folder with `.brew_pin.json`
+  (`engine.installed_by_brew()`). Only that one is disabled when the feature is switched off.
+- Buttons with Shift open Ucupaint's dialog; our wrapper then ends with CANCELLED and Ucupaint's
+  operator makes its own undo step on OK.
+- C++: `SPACE_HR_LAYERS = 64` is used in `1 << area->spacetype` tool-system masks
+  (`wm_toolsystem.cc`, `area.cc`, `wm_draw.cc`, `wm_event_system.cc`): undefined in C++ (shift
+  of a 32-bit int by 64). On x64 it gives bit 0 (no tools), which is the wanted answer; see the
+  audit report (brew-audit/paint-layers.md) before changing the number.
 - Official Blender (5.3) opening a file saved with a Layers area shows that area as a 3D
   Viewport; the file is otherwise fine.
 - Not seen on screen when written (built in the cloud): the whole editor's look.
@@ -91,9 +106,17 @@ version still supports the new Blender version (its README / releases), and move
 purpose (`UCUPAINT_VERSION` in `engine.py`).
 
 ## Remove
-Delete `scripts/startup/hr_paint_layers/` and `source/blender/editors/space_hr_layers/`, the
-`fork: hr_paint_layers` lines in the six upstream files above (or `git revert` the commits), the
-rows in `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, and this file. In Blender,
+Delete `scripts/startup/hr_paint_layers/` (the whole folder, also an untracked `__pycache__`,
+or the check reports an unregistered `hr_` package) and `source/blender/editors/space_hr_layers/`,
+the `fork: hr_paint_layers` lines in the six upstream files above (no other feature edits them,
+so `git checkout <root commit> -- <file>` restores each exactly; or `git revert` the commits),
+the row in `hr_features/registry.py`, the row in `UPSTREAM.md`, the four rows in `GLOSSARY.md`
+(Paint Layers; Layers (editor); Paint layer / Fill layer / Group; Ucupaint), and this file. The
+row in `docs/features/_removed.md` must name the two deleted C++ files by full path
+(`source/blender/editors/space_hr_layers/CMakeLists.txt`,
+`source/blender/editors/space_hr_layers/space_hr_layers.cc`). Tried 2026-12-12 on a scratch
+branch: then `git grep "fork: hr_paint_layers"`, `git grep "SPACE_HR_LAYERS\|BREW_LAYERS"` find
+nothing and the check passes. In Blender,
 disable and remove the Ucupaint add-on (or delete `<scripts>/addons/ucupaint/`). Saved files:
 Layers areas open as 3D Viewports; Ucupaint layer data stays in materials (works as long as
 Ucupaint is installed; the material's node setup keeps rendering without it).
