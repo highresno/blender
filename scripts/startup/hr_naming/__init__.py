@@ -228,6 +228,7 @@ def _apply(coll, changes):
 def _groups_for(attr, candidates, parser, digits, renumber=False):
     """candidates: IDs of one collection to (re)number. Returns {id: old_name}."""
     coll = getattr(bpy.data, attr)
+    parser = parser.with_names(i.name for i in coll)
     roots = {}
     for id_ in candidates:
         root = parser.parse(id_.name)[0]
@@ -317,8 +318,9 @@ def process(renumber_ids=None):
                 bare = [i for i in fresh if i.session_uid not in known
                         and parser.parse(i.name)[1] == rules.BARE]
                 if bare:
-                    groups = {parser.parse(i.name)[0] for i in coll
-                              if parser.parse(i.name)[1] == rules.OURS}
+                    p = parser.with_names(i.name for i in coll)
+                    groups = {p.parse(i.name)[0] for i in coll
+                              if p.parse(i.name)[1] == rules.OURS}
                     candidates += [i for i in bare if i.name in groups]
             if candidates:
                 old = _groups_for(attr, candidates, parser, digits,
@@ -354,7 +356,7 @@ def scene_copy_step():
     if scene is None:
         return {}
     old = scene.name
-    parser = rules.Parser(SETTINGS["delimiter"])
+    parser = rules.Parser(SETTINGS["delimiter"], (s.name for s in bpy.data.scenes))
     scene_copy.apply(scene, scene_copy.suggest(parser, scene, SETTINGS["digits"]))
     return {("scenes", scene.session_uid): old}
 

@@ -12,7 +12,8 @@ digits grow for the whole group (01 under 10, 001 from 10, 0001 from 100) or are
 (01/001/0001); the delimiter is a setting. Object data used by one object gets the object's name.
 "Renumber" in the Outliner context menus closes gaps. Linked, override and asset data-blocks and
 names typed by hand are never touched; old files are left as they are until something in them is
-copied. The renaming is its own undo step, and undo/redo step over the in-between `.001` state.
+copied. A number already in a name without a leading zero (`Shelf_120`, `Render_2024`) is part of
+the name, so copies get `Shelf_120_01`, `Shelf_120_02`. The renaming is its own undo step, and undo/redo step over the in-between `.001` state.
 
 Scene Prefix (2026-12-11): a switch per scene in the Outliner header (scene icon, View Layer and
 Scenes modes), saved in the .blend, off by default. On: objects, collections, their data (mesh,
@@ -69,9 +70,11 @@ files they touched are back to upstream).
   name; "new" means "not in the snapshot". Switching the feature off and on resets it, so nothing
   made while it was off is renumbered. Errors in the timer, handlers and undo chain show in the
   Brew Features row.
-- A name that ends in `_<number>` counts as already numbered, even when the number is a year or a
-  size: duplicating `Shelf_120` gives `Shelf_0120`, `Shelf_0121` (Auto digits), and a typed
-  `Cube_00` becomes `Cube_01`.
+- A trailing number counts as ours only with a leading zero (`_01`, `_007`) or when another name
+  of the same kind and root has one (`Cube_10` next to `Cube_01`, Fixed 01). Otherwise it is part
+  of the name: `Shelf_120` -> `Shelf_120_01`, `Shelf_120_02` (Magnus 2026-12-12). Edge: a Fixed-01
+  group whose low numbers were all deleted (`Cube_10`, `Cube_11` only) is treated as names; without
+  a delimiter `Stol101` gives `Stol10101`. A typed `Cube_00` still becomes `Cube_01`.
 - With Number Duplicates off, a clash while taking a Scene Prefix off keeps Blender's `.001`.
 - Full copy is recognised as: exactly one new scene with a `.001` name whose objects are new.
   Undo after the dialog undoes the rename first, then the prefix and copy.

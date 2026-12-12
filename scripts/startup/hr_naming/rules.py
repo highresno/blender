@@ -20,19 +20,40 @@ def _ours_re(delim):
 
 
 class Parser:
-    def __init__(self, delim):
+    """names: every name of one data-block kind. A trailing number counts as ours only when it has
+    a leading zero (Stol_01, Stol_007) or another name of its group has one (Stol_10 next to
+    Stol_01, fixed two digits). Otherwise it is part of the name: Shelf_120 and Render_2024 are
+    bare, so a copy gives Shelf_120_01, Shelf_120_02."""
+
+    def __init__(self, delim, names=()):
         self.delim = delim
         self._ours = _ours_re(delim)
+        self._roots = set()
+        for name in names:
+            m = BLENDER_SUFFIX.match(name)
+            o = self._ours.match(m.group("base") if m else name)
+            if o and o.group("num").startswith("0"):
+                self._roots.add(o.group("root"))
+
+    def with_names(self, names):
+        """The same delimiter, knowing the numbered groups among names."""
+        return Parser(self.delim, names)
+
+    def _match(self, name):
+        o = self._ours.match(name)
+        if o and (o.group("num").startswith("0") or o.group("root") in self._roots):
+            return o
+        return None
 
     def parse(self, name):
         """Return (root, kind, number, width). number is None for BARE."""
         m = BLENDER_SUFFIX.match(name)
         if m:
             base = m.group("base")
-            o = self._ours.match(base)
+            o = self._match(base)
             root = o.group("root") if o else base
             return root, BLENDER, int(m.group("num")), 0
-        o = self._ours.match(name)
+        o = self._match(name)
         if o:
             num = o.group("num")
             return o.group("root"), OURS, int(num), len(num)
