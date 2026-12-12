@@ -273,6 +273,8 @@ def process(renumber_ids=None):
     Returns {(attr, uid): old_name} for everything renamed."""
     if S.busy:
         return {}
+    if not S.ready:
+        snapshot()  # Without a snapshot every object would look new (Renumber right after start).
     S.busy = True
     dirty = renumber_ids is not None or bool(S.renamed)
     try:
@@ -602,9 +604,21 @@ HANDLERS = (
 )
 
 
+def _reset_state():
+    """Forget the snapshot: while the feature was off nothing was watched, so the first tick takes
+    a fresh one instead of numbering everything made or loaded in between."""
+    S.ready = False
+    S.busy = False
+    S.chain = None
+    S.renamed.clear()
+    S.batches.clear()
+    scene_copy.Pending.scene_uid = None
+
+
 def _register():
     if not ACTIVE:
         return
+    _reset_state()
     load_settings()
     for cls in classes:
         bpy.utils.register_class(cls)
@@ -639,6 +653,7 @@ def _unregister():
     del bpy.types.WindowManager.hr_naming
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+    _reset_state()
 
 
 # On/off switch and error capture (Preferences › Add-ons › Brew Features).
