@@ -116,6 +116,7 @@ def _enable_ours():
     _state["module"] = MODULE
     _state["status"] = 'READY'
     _state["error"] = ""
+    hr_features.clear_error(FEATURE_ID)  # a download that failed before worked now
 
 
 def _tick():

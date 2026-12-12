@@ -132,5 +132,7 @@ Checklist (`python3 scripts/fork/feature.py files hr_paint_layers` lists the sam
   `source/blender/makesrna/intern/rna_space.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+- [ ] Add a row to `docs/features/_removed.md` (`hr_paint_layers` in backticks, date, why; name the
+  deleted files `source/blender/editors/space_hr_layers/CMakeLists.txt`,
+  `source/blender/editors/space_hr_layers/space_hr_layers.cc`), commit, then run `python3
   scripts/fork/check_features.py`.

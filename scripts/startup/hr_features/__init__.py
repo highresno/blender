@@ -117,6 +117,11 @@ def report_error(feature_id, text=None):
     print("Brew feature {} error:\n{}".format(feature_id, text))
 
 
+def clear_error(feature_id):
+    """Forget a feature's error once it is fixed (e.g. after a successful retry)."""
+    _errors.pop(feature_id, None)
+
+
 def _start(feature_id):
     if feature_id in _running or not is_on(feature_id):
         return
