@@ -233,6 +233,17 @@ static std::string hr_search_item_key(bContext *C, const MenuSearch_Item &item)
   return std::string();
 }
 
+/** The operator's Python name ("mesh.subdivide") or the property key: cheap, for every row. */
+static std::string hr_search_item_bare(bContext *C, const MenuSearch_Item &item)
+{
+  if (const auto *op_data = std::get_if<MenuSearch_Item::OperatorData>(&item.data)) {
+    char idname_py[OP_MAX_TYPENAME];
+    WM_operator_py_idname(idname_py, op_data->type->idname);
+    return idname_py;
+  }
+  return hr_search_parse_key(hr_search_item_key(C, item)).bare;
+}
+
 static bool hr_search_is_context_item(const HrSearch &hr, const MenuSearch_Item &item)
 {
   const MenuSearch_Parent *parent = item.menu_parent;
@@ -278,16 +289,47 @@ static void hr_search_prepare(bContext *C, MenuSearch_Data *data)
 {
   HrSearch &hr = *data->hr;
 
+  /* Full keys (WM_operator_pystring_ex) are only made for rows whose operator Python named or
+   * that a context menu has: a few dozen instead of every row on each open. The key of any other
+   * row is made when it is chosen (hr_search_exec). */
+  Set<std::string> wanted;
+  for (const Vector<HrSearchSpec> *list : {&hr.stars, &hr.learned, &hr.suggestions, &hr.fallback})
+  {
+    for (const HrSearchSpec &spec : *list) {
+      wanted.add(hr_search_parse_key(spec.key).bare);
+    }
+  }
+  for (const std::pair<std::string, float> &entry : hr.weights) {
+    wanted.add(hr_search_parse_key(entry.first).bare);
+  }
+  Vector<std::pair<MenuSearch_Item *, std::string>> bares;
+  Set<const MenuSearch_Item *> is_context;
+  for (MenuSearch_Item &item : data->items) {
+    std::string bare = hr_search_item_bare(C, item);
+    if (bare.empty()) {
+      continue;
+    }
+    if (hr_search_is_context_item(hr, item)) {
+      is_context.add(&item);
+      wanted.add(bare);
+    }
+    bares.append({&item, std::move(bare)});
+  }
+
   Map<std::string, Vector<MenuSearch_Item *>> by_bare;
   Map<std::string, MenuSearch_Item *> regular_by_full;
   Vector<MenuSearch_Item *> context_items;
-  for (MenuSearch_Item &item : data->items) {
+  for (const std::pair<MenuSearch_Item *, std::string> &entry : bares) {
+    MenuSearch_Item &item = *entry.first;
+    if (!wanted.contains(entry.second)) {
+      continue;
+    }
     HrSearchKey key = hr_search_parse_key(hr_search_item_key(C, item));
     if (key.full.empty()) {
       continue;
     }
     by_bare.lookup_or_add_default(key.bare).append(&item);
-    if (hr_search_is_context_item(hr, item)) {
+    if (is_context.contains(&item)) {
       context_items.append(&item);
     }
     else {
@@ -464,10 +506,19 @@ static bool hr_search_exec(bContext *C, MenuSearch_Data *data, const MenuSearch_
   if (data == nullptr || data->hr == nullptr) {
     return false;
   }
-  const HrSearchKey *key = data->hr->keys.lookup_ptr(item);
   wmOperatorType *ot = WM_operatortype_find("WM_OT_hr_contextual_search_pick", true);
-  if (key == nullptr || ot == nullptr) {
+  if (ot == nullptr) {
     return false;
+  }
+  /* Rows Python did not ask about get their key only now (hr_search_prepare). */
+  const HrSearchKey *key = data->hr->keys.lookup_ptr(item);
+  HrSearchKey made;
+  if (key == nullptr) {
+    made = hr_search_parse_key(hr_search_item_key(C, *item));
+    if (made.full.empty()) {
+      return false;
+    }
+    key = &made;
   }
   wmWindow *win = CTX_wm_window(C);
   const bool star = win && win->runtime->eventstate &&

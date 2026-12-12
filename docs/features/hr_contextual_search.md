@@ -124,8 +124,9 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   space-bar rule lets the key through (`wm_search_menu_invoke`), and the operator then returns
   PASS_THROUGH so the key is not eaten. Using it there would need a C++ edit in
   `wm_operators.cc`; not done.
-- Building keys calls `WM_operator_pystring_ex` for every row once per open (a few thousand rows;
-  expected well under 50 ms).
+- Keys: every row gets its cheap Python name (`WM_operator_py_idname`); the full key
+  (`WM_operator_pystring_ex`) only for rows whose operator Python named (S/L/G/F/W lines) or a
+  context menu has, and for any other row when it is chosen (`hr_search_exec`).
 - Weak spots: the timer sees only operators Blender registers, and learns nothing when two
   areas of the editor are open (two node editors, two 3D Views) or the module is shared
   (`object.*`); then only search picks teach it. Edit-mode modules used from Properties (e.g.
