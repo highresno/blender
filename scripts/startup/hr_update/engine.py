@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: the update engine (no UI): the state file shared with the helper (hr.ps1), git checks,
+# fork: hr_update. The update engine (no UI): the state file shared with the helper (hr.ps1), git checks,
 # and the update job that fetches, builds, smoke-tests and stages a new build. See FORK.md.
 # Nothing here touches bpy: it runs on worker threads.
 

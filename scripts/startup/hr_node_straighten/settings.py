@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Node Layout panel in the node editor sidebar (Tool tab): the four layout buttons, spacing
+# fork: hr_node_straighten. Node Layout panel in the node editor sidebar (Tool tab): the four layout buttons, spacing
 # and glide time, remembered between sessions, with Make Default / Reset to Default.
 # See docs/features/hr_node_straighten.md.
 #

@@ -39,9 +39,9 @@ time. See docs/decisions/0001-features-are-registered.md.
 - Python: `scripts/startup/hr_features/` (`__init__.py` gate, settings, the list drawn by
   prepending to `USERPREF_PT_addons`, report;
   `registry.py` the list of features, without bpy).
-- Check: `scripts/fork/check_features.py` (run by the Stop hook in `.claude/settings.json`).
-- Touches other features: the last lines of each switchable feature's `__init__.py` (`register,
-  unregister = hr_features.gate(...)`, marked `fork: hr_features`).
+- Check: none of its own; `scripts/fork/check_features.py` belongs to Fork Tooling.
+- Touches other features: every switchable feature ends its `__init__.py` with `register,
+  unregister = hr_features.gate("<id>", ...)` (AGENTS.md › Features; not marked).
 - Settings and data: `<config>/hr_features.json` (`{"off": [ids], "enabled_only": bool}`) in each channel's user folder.
 
 ## Commits
@@ -69,3 +69,13 @@ Check that the `EXPERIMENTAL` icon still exists, that Preferences still has the 
 ## Remove
 Not meant to be removed. If ever: replace `hr_features.gate(...)` in each feature with plain
 `register`/`unregister`, delete the package, this file and its rows.
+
+Checklist (`python3 scripts/fork/feature.py files hr_features` lists the same):
+- [ ] Delete own files: `.claude/settings.json`, `scripts/fork/check_features.py`,
+  `scripts/startup/hr_features/`, `docs/features/hr_features.md`.
+- [ ] Undo every `fork: hr_features` edit in: `scripts/startup/hr_naming/__init__.py`,
+  `scripts/startup/hr_node_preview/__init__.py`, `scripts/startup/hr_node_straighten/__init__.py`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

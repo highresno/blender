@@ -97,3 +97,17 @@ rows in `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, and this file. 
 disable and remove the Ucupaint add-on (or delete `<scripts>/addons/ucupaint/`). Saved files:
 Layers areas open as 3D Viewports; Ucupaint layer data stays in materials (works as long as
 Ucupaint is installed; the material's node setup keeps rendering without it).
+
+Checklist (`python3 scripts/fork/feature.py files hr_paint_layers` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_paint_layers/`,
+  `source/blender/editors/space_hr_layers/CMakeLists.txt`,
+  `source/blender/editors/space_hr_layers/space_hr_layers.cc`, `docs/features/hr_paint_layers.md`.
+- [ ] Undo every `fork: hr_paint_layers` edit in: `source/blender/editors/CMakeLists.txt`,
+  `source/blender/editors/interface/resources.cc`,
+  `source/blender/editors/space_api/CMakeLists.txt`,
+  `source/blender/editors/space_api/spacetypes.cc`, `source/blender/makesdna/DNA_space_enums.h`,
+  `source/blender/makesrna/intern/rna_space.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

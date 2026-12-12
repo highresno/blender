@@ -97,3 +97,16 @@ Delete `scripts/startup/hr_node_snap/`, `source/blender/editors/transform/hr_nod
 `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, the hr_node_snap note in
 `docs/features/hr_node_straighten.md` › Remove, and this file. Delete
 `<config>/hr_node_snap.json`. Nothing is stored in .blend files.
+
+Checklist (`python3 scripts/fork/feature.py files hr_node_snap` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_node_snap/`,
+  `source/blender/editors/transform/hr_node_snap.cc`,
+  `source/blender/editors/transform/hr_node_snap.hh`, `docs/features/hr_node_snap.md`.
+- [ ] Undo every `fork: hr_node_snap` edit in: `source/blender/editors/transform/CMakeLists.txt`,
+  `source/blender/editors/transform/transform.cc`,
+  `source/blender/editors/transform/transform_convert_node.cc`,
+  `source/blender/makesrna/intern/rna_space_api.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

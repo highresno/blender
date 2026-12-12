@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Node Layout (Shift+E pie in the node editor, Node menu, right-click menu): Clean Up,
+# fork: hr_node_straighten. Node Layout (Shift+E pie in the node editor, Node menu, right-click menu): Clean Up,
 # Straighten Links, Space Horizontally, Space Vertically for the selected nodes, with a short glide.
 # Rules: layout.py (Clean Up), straight.py (Straighten Links), spacing.py (Space).
 # Socket positions come from NodeLink.hr_from_location / hr_to_location (fork C++ in
@@ -268,7 +268,7 @@ def _unregister():
     settings.unregister()
 
 
-# fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
+# On/off switch and error capture (Preferences › Add-ons › Brew Features).
 import hr_features  # noqa: E402
 
 register, unregister = hr_features.gate("hr_node_straighten", _register, _unregister)

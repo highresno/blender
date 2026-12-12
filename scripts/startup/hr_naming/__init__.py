@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Magnus's duplicate names. Copies are numbered Stol_01, Stol_02 (the original too) instead of
+# fork: hr_naming. Magnus's duplicate names. Copies are numbered Stol_01, Stol_02 (the original too) instead of
 # Stol, Stol.001; the width grows for the whole group (01, 001, 0001) or is fixed. Object data
 # follows its object's name. Scene Prefix (Outliner header, scene_prefix.py) puts the scene's name
 # in front of what belongs to one scene; Full Copy switches it on in the copy (scene_copy.py).
@@ -641,7 +641,7 @@ def _unregister():
         bpy.utils.unregister_class(cls)
 
 
-# fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
+# On/off switch and error capture (Preferences › Add-ons › Brew Features).
 import hr_features  # noqa: E402
 
 register, unregister = hr_features.gate("hr_naming", _register, _unregister,

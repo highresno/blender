@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Preview Active (Alt+V in the Geometry Nodes and Shader editors, checkbox in Overlays).
+# fork: hr_node_preview. Preview Active (Alt+V in the Geometry Nodes and Shader editors, checkbox in Overlays).
 # While on, the viewport shows the output of the active node, as if everything after it were
 # muted, without any visible change in the node tree. Geometry Nodes: a hidden Viewer node linked
 # to the active node. Shader: a hidden Material Output (plus a hidden Emission for colors, values
@@ -792,7 +792,7 @@ def _unregister():
         bpy.utils.unregister_class(cls)
 
 
-# fork: hr_features. On/off switch and error capture (Preferences › Add-ons › Brew Features).
+# On/off switch and error capture (Preferences › Add-ons › Brew Features).
 import hr_features  # noqa: E402
 
 register, unregister = hr_features.gate("hr_node_preview", _register, _unregister)

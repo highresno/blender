@@ -86,3 +86,13 @@ Delete the `fork: hr_node_thumbnails` block in `source/blender/editors/space_nod
 `UPSTREAM.md` and `GLOSSARY.md`, and this file. Optionally switch off Preferences › Experimental ›
 Shader Node Previews and delete `hr_node_thumbnails.json` from the config folder. Saved files
 never contain anything of it.
+
+Checklist (`python3 scripts/fork/feature.py files hr_node_thumbnails` lists the same):
+- [ ] Delete own files: `scripts/startup/bl_ui/space_node.py`,
+  `scripts/startup/hr_node_thumbnails/`, `docs/features/hr_node_thumbnails.md`.
+- [ ] Undo every `fork: hr_node_thumbnails` edit in:
+  `source/blender/editors/space_node/node_draw.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

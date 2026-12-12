@@ -106,3 +106,14 @@ check in `_is_layout_node()` goes with it.
 `hr_node_snap` (Node Snapping) reads X/Y Spacing from `WindowManager.hr_straighten`; without
 Node Layout it falls back to 40 / 20 px, so it can stay. Update its doc's Depends on line and
 `uses` in `registry.py`.
+
+Checklist (`python3 scripts/fork/feature.py files hr_node_straighten` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_node_straighten/`,
+  `docs/features/hr_node_straighten.md`.
+- [ ] Undo every `fork: hr_node_straighten` edit in:
+  `source/blender/makesrna/intern/rna_nodetree.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Features that use it (`hr_node_snap`): follow the notes above.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

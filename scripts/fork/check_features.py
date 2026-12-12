@@ -22,6 +22,8 @@ ALWAYS_ON = {"fork_tooling", "hr_features", "hr_update"}
 # Preferences panel (docs/decisions/0003).
 PREFS_UI = re.compile(r"bl_space_type\s*=\s*['\"]PREFERENCES['\"]|\bAddonPreferences\b"
                       r"|\bUSERPREF_\w+\.(?:append|prepend)\(")
+# Log of removed features: their ids stay valid in old commits' 'Feature:' trailers.
+REMOVED_DOC = "docs/features/_removed.md"
 OWN_FILES = {"FORK.md", "UPSTREAM.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", ".lfsconfig"}
 
 
@@ -59,8 +61,9 @@ def marker_files():
     return [p for p in out.splitlines() if not is_own(p)]
 
 
-def touched_upstream_files():
-    """Files outside our own folders that one of our commits added, changed or deleted.
+def touched_upstream_files(own_too=False):
+    """Files outside our own folders that one of our commits added, changed or deleted
+    (with own_too: also our own files).
 
     Our commits are every commit except the root and the release syncs (SYNC_SUBJECT), so this
     stays right after upstream syncs without needing the upstream tags. Returns None when the
@@ -74,8 +77,42 @@ def touched_upstream_files():
         parents, _, subject = head.partition("\x02")
         if not parents.strip() or SYNC_SUBJECT in subject:
             continue
-        files.update(n for n in names.splitlines() if n and not is_own(n))
+        files.update(n for n in names.splitlines() if n and (own_too or not is_own(n)))
     return files
+
+
+def own_commits():
+    """(short hash, body) of every commit except the root and the release syncs."""
+    out = git("log", "--no-merges", "--format=%x01%H %P%x02%s%x02%B", "HEAD")
+    commits = []
+    for entry in out.split("\x01")[1:]:
+        head, subject, body = (entry.split("\x02", 2) + ["", ""])[:3]
+        if len(head.split()) < 2 or SYNC_SUBJECT in subject:
+            continue
+        commits.append((head.split()[0][:8], body))
+    return commits
+
+
+def section(doc, heading):
+    """The text under '## <heading>' up to the next '## ' heading."""
+    m = re.search(r"^## {}\s*$(.*?)(?=^## |\Z)".format(re.escape(heading)), doc, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def short_paths(path):
+    """The ways a doc may name a file: full path, or without 'source/blender/'."""
+    names = {path}
+    if path.startswith("source/blender/"):
+        names.add(path[len("source/blender/"):])
+    return names
+
+
+def names_file(text, path):
+    """True if text names path (any form of short_paths) or a folder it is in ('dir/')."""
+    if any(n in text for n in short_paths(path)):
+        return True
+    parts = path.split("/")
+    return any("`{}/`".format("/".join(parts[:i])) in text for i in range(1, len(parts)))
 
 
 def release_commits():
@@ -95,6 +132,50 @@ def commits_touching(path):
     release = set(release_commits())
     out = git("log", "--format=%H %h", "--", path).split("\n")
     return [line.split()[1] for line in out if line and line.split()[0] not in release][:3]
+
+
+def in_release(path):
+    """True if the file exists in the root commit (an upstream file, not one we added)."""
+    root = release_commits()[-1]
+    return subprocess.run(["git", "cat-file", "-e", "{}:{}".format(root, path)], cwd=ROOT,
+                          capture_output=True).returncode == 0
+
+
+def collect(fid, reg=None):
+    """What belongs to a feature: own files, upstream files with marker lines, users, commits."""
+    reg = reg or load_registry()
+    f = reg.BY_ID.get(fid)
+    if f is None:
+        sys.exit("unknown feature '{}' (see scripts/startup/hr_features/registry.py)".format(
+            fid))
+    doc = read(reg.doc_path(fid)) or ""
+    own_text = doc.partition("## What")[0] + section(doc, "Files")
+    own = ["scripts/startup/{}/".format(f.package)] if f.package else []
+    packages = ["scripts/startup/{}/".format(o.package) for o in reg.FEATURES
+                if o.package and o.id != fid]
+    upstream = {}
+    marked = git("grep", "-l", "-E", r"(# fork:|\* fork:) *{}\b".format(fid), "--", ".")
+    for path in marked.splitlines():
+        if path.startswith("docs/") or path in OWN_FILES or (own and path.startswith(own[0])):
+            continue
+        n = [i for i, l in enumerate((read(path) or "").splitlines(), 1)
+             if any(m.group(1) == fid for m in MARKER.finditer(l))]
+        if n and (in_release(path) or any(path.startswith(p) for p in packages)):
+            upstream[path] = n
+        elif n:
+            own.append(path)
+    for path in sorted(touched_upstream_files(own_too=True) or ()):
+        if path in own or path in upstream or path.startswith("docs/") or path in OWN_FILES \
+                or any(path.startswith(o) for o in own + packages if o.endswith("/")) \
+                or not os.path.exists(os.path.join(ROOT, path)):
+            continue
+        if names_file(own_text, path):
+            own.append(path)
+    log = subprocess.run(["git", "log", "--format=%h %s", "--grep", "Feature: " + fid],
+                         cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
+    older = sorted(set(re.findall(r"`([0-9a-f]{8})`", section(doc, "Commits"))))
+    return dict(feature=f, doc=reg.doc_path(fid), own=sorted(set(own)), upstream=upstream,
+                users=reg.used_by(fid), commits=log, older=older)
 
 
 def check():
@@ -165,9 +246,18 @@ def check():
                 else:
                     used.add(m.group(1))
         for fid in sorted(used):
-            if fid in docs and path not in docs[fid]:
+            if fid in docs and not names_file(section(docs[fid], "Files"), path):
                 problems.append("{}: has 'fork: {}' markers but {} does not name it under "
                                 "Files".format(path, fid, reg.doc_path(fid)))
+
+    # Markers in our own packages name a feature too (the file's first-line '# fork: <id>.').
+    own_marked = git("grep", "-n", "-E", r"(# fork:|\* fork:)", "--", "scripts/startup/hr_*")
+    for line in own_marked.splitlines():
+        path, n, text = line.split(":", 2)
+        for m in MARKER.finditer(text):
+            if m.group(1) not in ids:
+                problems.append("{}:{}: marker must be 'fork: <id>' with an id from registry.py, "
+                                "found 'fork: {}'".format(path, n, m.group(1)))
 
     # Every upstream file our commits changed carries a marker (or was deleted and is documented).
     touched = touched_upstream_files()
@@ -214,6 +304,49 @@ def check():
         if named != set(f.uses):
             problems.append("{}: '- Depends on:' names {} but registry.py uses={}".format(
                 reg.doc_path(f.id), sorted(named) or "nothing", sorted(f.uses) or "()"))
+
+    # Files: every file our commits added or changed (that still exists) is named in a feature
+    # doc's header or Files section (or lies in a feature's package), so "remove <feature>"
+    # finds every file. Shared files (FORK.md, AGENTS.md, ...) and docs/ are Fork Tooling's.
+    removed = read(REMOVED_DOC) or ""
+    files_text = "\n".join(d.partition("## What")[0] + section(d, "Files") for d in docs.values())
+    if touched is not None:
+        for path in sorted(touched_upstream_files(own_too=True)):
+            if path in OWN_FILES or path.startswith("docs/") \
+                    or not os.path.exists(os.path.join(ROOT, path)) or back_to_upstream(path):
+                continue
+            if not names_file(files_text, path):
+                problems.append("{}: changed by our commits ({}) but no feature doc names it under "
+                                "Files".format(path, ", ".join(commits_touching(path))))
+
+    # Commits: every commit says which feature it belongs to (trailer 'Feature: <id>'), or an
+    # older commit without trailer is listed by short hash in a doc's Commits section.
+    commits_text = "\n".join(section(d, "Commits") for d in docs.values()) + removed
+    for short, body in own_commits():
+        trailers = re.findall(r"^Feature:\s*(\S+)", body, re.M)
+        for fid in trailers:
+            if fid not in ids and "`{}`".format(fid) not in removed:
+                problems.append("commit {}: 'Feature: {}' is not in registry.py or {}".format(
+                    short, fid, REMOVED_DOC))
+        if not trailers and short not in commits_text:
+            problems.append("commit {}: no 'Feature: <id>' trailer and no feature doc lists it "
+                            "under Commits".format(short))
+
+    # Remove: the steps name every upstream file the feature edits and every shared row, so
+    # following them leaves nothing behind.
+    for f in reg.FEATURES:
+        if f.id in ALWAYS_ON or f.id not in docs:
+            continue
+        remove = section(docs[f.id], "Remove")
+        parts = collect(f.id, reg)
+        for path in parts["own"] + sorted(parts["upstream"]):
+            if not names_file(remove, path):
+                problems.append("{}: Remove must name {} (python3 scripts/fork/feature.py "
+                                "checklist {} prints the steps)".format(reg.doc_path(f.id), path,
+                                                                      f.id))
+        for need in ("registry.py", "GLOSSARY.md", "UPSTREAM.md", REMOVED_DOC.split("/")[-1]):
+            if need not in remove:
+                problems.append("{}: Remove must name {}".format(reg.doc_path(f.id), need))
 
     for rel in ("UPSTREAM.md", "GLOSSARY.md"):
         text = read(rel) or ""

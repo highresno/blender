@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Node Previews (Alt+H in the Geometry Nodes and Shader editors, checkbox in Overlays,
+# fork: hr_node_thumbnails. Node Previews (Alt+H in the Geometry Nodes and Shader editors, checkbox in Overlays,
 # just above Blender's own Previews and Flat | 3D). Shows each node's result above it. Shader:
 # Blender's own (experimental) shader node previews on every node. Geometry Nodes: one row in
 # Blender's info frame above every node, with an eye icon, above Timings (a value, a field, or

@@ -115,3 +115,20 @@ Delete `scripts/startup/hr_graph_easing/`, the three own C++ files above, the
 rows in `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, and this file. Delete
 `<config>/hr_graph_easing.json`. Keys already eased keep their Free handles in saved files
 (plain Blender data).
+
+Checklist (`python3 scripts/fork/feature.py files hr_graph_easing` lists the same):
+- [ ] Delete own files: `scripts/fork/test_hr_graph_easing.py`, `scripts/startup/hr_graph_easing/`,
+  `source/blender/editors/interface/interface_hr_easing.hh`,
+  `source/blender/editors/interface/interface_hr_easing_handler.inc`,
+  `source/blender/editors/interface/templates/interface_template_hr_easing.cc`,
+  `docs/features/hr_graph_easing.md`.
+- [ ] Undo every `fork: hr_graph_easing` edit in:
+  `source/blender/editors/include/UI_interface_c.hh`,
+  `source/blender/editors/interface/CMakeLists.txt`,
+  `source/blender/editors/interface/interface_handlers.cc`,
+  `source/blender/editors/interface/interface_widgets.cc`,
+  `source/blender/makesrna/intern/rna_ui_api.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

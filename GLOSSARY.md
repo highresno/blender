@@ -13,16 +13,19 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Switch | `hr_features.gate()`, `is_on()` | `scripts/startup/hr_features/__init__.py` | Turns a whole feature on or off: off means none of its Python runs and its C++ does nothing on its own. Not the same as a feature's own settings (e.g. "Number Duplicates"). |
 | Feature settings | `draw_settings(layout, context)` | the feature's `__init__.py`, passed to `gate()` | Preference-type settings of a feature, drawn in its Brew Features row. Avoid: own Preferences panel. |
 | Feature report | `report_text()` | `scripts/startup/hr_features/__init__.py` | "Copy Report": version, commit, states and errors to paste to the AI. |
-| Fork marker | `# fork: <id>` / `/* fork: <id> */` | AGENTS.md | Comment on every edit in an upstream file, naming the feature. Older markers name only the package or say `fork:`. |
+| Fork marker | `# fork: <id>` / `/* fork: <id> */` | AGENTS.md | Comment on every edit in an upstream file, naming the feature; also the first line of each file of our own (`# fork: <id>. ...`). The check rejects markers without a valid id. |
 | Feature trailer | `Feature: <id>` | AGENTS.md | Last line of every commit body; `git log --grep "Feature: <id>"` finds a feature's commits. |
 | Upstream | `upstream` remote | `UPSTREAM.md` | The official Blender (github.com/blender/blender). |
 | Fork Tooling | `fork_tooling` | `docs/features/fork_tooling.md` | Rules, docs and checks; nothing that runs in Blender. |
+| Feature parts | `collect()` / `feature.py files <id>` | `scripts/fork/check_features.py`, `scripts/fork/feature.py` | Everything one feature touches: own files, upstream files with its markers, shared rows, users, commits. What "remove <feature>" works from. |
+| Remove checklist | `feature.py checklist <id>` | end of each feature doc › Remove | The machine-made list of files and rows to undo; the check fails if the doc misses one. |
+| Removed features | `docs/features/_removed.md` | `scripts/fork/check_features.py` | Log of features taken out; their ids stay valid in old commit trailers. |
 
 ## Features
 
 | UI name | Code name | Where defined | Notes / old names |
 | --- | --- | --- | --- |
-| Updates | `hr_update` | `scripts/startup/hr_update/`, `scripts/fork/hr.ps1` | Round button in the top bar and its popover. |
+| Updates | `hr_update` | `scripts/startup/hr_update/`, `scripts/fork/hr.ps1` | Round button at the right end of the status bar and its popover. |
 | Stable / Experimental | `E.STABLE` / `E.EXPERIMENTAL` (channel) | `scripts/startup/hr_update/engine.py` | Branches `main` / `experimental`. |
 | Blender Brew <version> | `BLENDER_HR_APP_NAME` | `scripts/fork/hr.ps1` | App name. Old: BlenderM, Blender HR. |
 | Duplicate Names | `hr_naming` | `scripts/startup/hr_naming/` | `Name_01` instead of `Name.001`; Scene Prefix puts the scene's name in front. |

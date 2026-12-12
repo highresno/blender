@@ -107,3 +107,17 @@ for its Geometry Nodes text, and the Overlays hook in `space_node.py` for its ch
 Previews stays, keep that C++ (node_socket_tooltip.cc, rna_node_socket.cc) and the hook, and move
 their markers and doc lines to `hr_node_thumbnails`. Otherwise remove the hook too (the
 `hr_draw_funcs` loop in `NODE_PT_overlay.draw()`) and remove Node Previews as well.
+
+Checklist (`python3 scripts/fork/feature.py files hr_node_preview` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_node_preview/`, `docs/features/hr_node_preview.md`.
+- [ ] Undo every `fork: hr_node_preview` edit in: `scripts/startup/bl_ui/space_node.py`,
+  `scripts/startup/hr_node_straighten/__init__.py`, `source/blender/blenkernel/intern/node.cc`,
+  `source/blender/editors/space_node/node_draw.cc`,
+  `source/blender/editors/space_node/node_socket_tooltip.cc`,
+  `source/blender/makesrna/intern/rna_node_socket.cc`,
+  `source/blender/nodes/shader/node_shader_tree.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Features that use it (`hr_node_thumbnails`): follow the notes above.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

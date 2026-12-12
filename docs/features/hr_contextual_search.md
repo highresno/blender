@@ -114,3 +114,14 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
    three calls in `menu_items_from_ui_create()`, the calls in `menu_search_exec_fn()` and
    `menu_search_update_fn()`), and put back `void * /*arg1*/` in `menu_search_exec_fn()`.
 4. `<config>/hr_contextual_search.json` can be deleted; nothing is stored in .blend files.
+
+Checklist (`python3 scripts/fork/feature.py files hr_contextual_search` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_contextual_search/`,
+  `source/blender/editors/interface/templates/interface_template_search_menu_hr.hh`,
+  `docs/features/hr_contextual_search.md`.
+- [ ] Undo every `fork: hr_contextual_search` edit in:
+  `source/blender/editors/interface/templates/interface_template_search_menu.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

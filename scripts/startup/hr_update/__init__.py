@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: Magnus's update system: the round button at the right end of the status bar (after the
+# fork: hr_update. Magnus's update system: the round button at the right end of the status bar (after the
 # version text; in the top bar when the status bar is hidden) and its Updates
 # popover (Stable / Experimental, local incremental build, rollback, Update history).
 # Active only when Blender was started by the launcher (`hr.ps1`, which sets BLENDER_HR_HOME).

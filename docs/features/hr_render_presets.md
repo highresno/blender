@@ -104,3 +104,11 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
 3. Remove its rows in `hr_features/registry.py`, `UPSTREAM.md`, `GLOSSARY.md`, and this doc.
 4. Saved files keep `Scene.hr_render_presets` / `Camera.hr_render` as unused system properties
    (harmless); the library folder `BlenderBrew\presets\render` can be deleted by hand.
+
+Checklist (`python3 scripts/fork/feature.py files hr_render_presets` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_render_presets/`, `docs/features/hr_render_presets.md`.
+- [ ] Undo every `fork: hr_render_presets` edit in: `scripts/startup/bl_ui/properties_output.py`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

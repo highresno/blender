@@ -20,7 +20,7 @@ FEATURES = (
     Feature("hr_features", "Brew Features", False, "hr_features",
             "This list: turn features on and off, see their errors."),
     Feature("hr_update", "Updates", False, "hr_update",
-            "Round update button in the top bar, local build, rollback."),
+            "Round update button in the status bar, local build, rollback."),
     Feature("hr_naming", "Duplicate Names", True, "hr_naming",
             "Copies are named Name_01, Name_02 instead of Name.001."),
     Feature("hr_node_straighten", "Node Layout", True, "hr_node_straighten",

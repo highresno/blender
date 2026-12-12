@@ -82,3 +82,10 @@ In one commit: delete `scripts/startup/hr_naming/`, remove the rows in `hr_featu
 config folders. Names already given (`Name_01`, `Bad_Cube_01`) stay in saved files as plain names; to take the
 prefixes off first, switch Scene Prefix off in each scene before removing. `hr_scene_prefix` and
 `hr_prefix` remain as custom properties (harmless; delete in Custom Properties if wanted).
+
+Checklist (`python3 scripts/fork/feature.py files hr_naming` lists the same):
+- [ ] Delete own files: `scripts/startup/hr_naming/`, `docs/features/hr_naming.md`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.

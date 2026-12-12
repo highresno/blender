@@ -66,9 +66,10 @@ associations.
   `logs\`, `data\stable\`, `data\experimental\`); see FORK.md › Layout.
 
 ## Commits
-`git log --grep "Feature: hr_update"`; before trailers: `dbc83729` (first version) and the later
-commits about the update button, setup, launcher and app name (`git log -- scripts/fork
-scripts/startup/hr_update`).
+`git log --grep "Feature: hr_update"`. Before trailers: `dbc83729` (first version), `64613f31`
+(own settings folder and shortcut), `0b861aa4` and `04aab70a` (app name, window title),
+`7bb45b54`, `a41d80e1` and `e9bc6e25` (setup without winget, finds Build Tools, prints what
+failed), `e16218fc`, `4ae2573c` and `7077b8ce` (failed updates bring Blender back, crash log).
 
 ## Debug
 - Logs on the PC: `%LOCALAPPDATA%\BlenderBrew\logs` (`hr.log`, `build-*.log`, `launch-*.log`,
@@ -96,3 +97,13 @@ Not meant to be removed. If ever: delete `scripts/startup/hr_update/`, `scripts/
 `scripts/fork/setup.ps1`, the fork lines in `wm_window.cc` and `rna_screen.cc`, the row in `hr_features/registry.py`,
 `GLOSSARY.md` and `UPSTREAM.md`, FORK.md › Updates, and this file; then Magnus starts the build
 directly instead of through the shortcut.
+
+Checklist (`python3 scripts/fork/feature.py files hr_update` lists the same):
+- [ ] Delete own files: `scripts/fork/hr.ps1`, `scripts/fork/setup.ps1`,
+  `scripts/startup/hr_update/`, `docs/features/hr_update.md`.
+- [ ] Undo every `fork: hr_update` edit in: `source/blender/makesrna/intern/rna_screen.cc`,
+  `source/blender/windowmanager/intern/wm_window.cc`.
+- [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
+  › Local changes.
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+  scripts/fork/check_features.py`.
