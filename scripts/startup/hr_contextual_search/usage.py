@@ -10,7 +10,7 @@
 # or "prop:<Struct>.<property>[=<enum item>]" (see interface_template_search_menu_hr.hh).
 # Score: every use adds 1, and the score halves every HALF_LIFE seconds (like Firefox frecency).
 # The most used come first in the empty search; the score also orders equally good typed matches.
-# Files from v2 (other keys) are dropped.
+# Scores below PRUNE_BELOW are dropped on save. Files from v2 (other keys) are dropped.
 
 import json
 import os
@@ -20,6 +20,7 @@ import bpy
 
 HALF_LIFE = 14 * 24 * 3600
 MAX_STARS = 10
+PRUNE_BELOW = 0.01
 _data = None
 _dirty = False
 
@@ -76,6 +77,7 @@ def save(force=False):
     global _dirty
     if not (_dirty or force) or _data is None:
         return
+    _prune()
     path = _path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -83,6 +85,18 @@ def save(force=False):
         json.dump(_data, f, indent=1)
     os.replace(tmp, path)
     _dirty = False
+
+
+def _prune():
+    """Drop scores that have faded below PRUNE_BELOW (one use, untouched for about 3 months)."""
+    now = time.time()
+    uses = _data["uses"]
+    for key in list(uses):
+        items = uses[key]
+        for item_id in [i for i, e in items.items() if _decayed(e, now) < PRUNE_BELOW]:
+            del items[item_id]
+        if not items:
+            del uses[key]
 
 
 def _touch():

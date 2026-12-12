@@ -38,7 +38,8 @@ is unchanged.
   certain: the operator's module belongs to one editor type (`LEARN_EDITORS`: node, outliner,
   edit-mode modules, graph, dope sheet, NLA, sequencer, clip) and exactly one area of that type
   is open. Everything else (e.g. `object.*`, used from the 3D View, Properties and Outliner) is
-  learned only when picked in the search. Scores halve every 14 days.
+  learned only when picked in the search. Scores halve every 14 days; a score below 0.01 (one
+  use, about 3 months ago) is dropped when the file is saved.
 - Brew Features row: counts and *Forget Learning* (stars stay).
 
 ## Why
