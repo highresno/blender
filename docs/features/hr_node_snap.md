@@ -99,7 +99,8 @@ marker), the rows in
 `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, the hr_node_snap note in
 `docs/features/hr_node_straighten.md` › Remove, and this file. Delete
 `<config>/hr_node_snap.json`. Nothing is stored in .blend files. In `docs/features/_removed.md`
-put the id in backticks (`` `hr_node_snap` ``), as the check looks for it that way. (Trial
+put the id in backticks (`` `hr_node_snap` ``), as the check looks for it that way, and name
+`hr_node_snap.cc` / `hr_node_snap.hh` by full path in the Why column. (Trial
 removal 2026-12-12: check passed after these steps.)
 
 Checklist (`python3 scripts/fork/feature.py files hr_node_snap` lists the same):
