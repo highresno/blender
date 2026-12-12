@@ -14,14 +14,19 @@ is unchanged.
   0 / 1 / 2+ selected. Edit Mesh adds the select mode; node editors use tree type, active node
   type and selected nodes; the Outliner uses the type of its selected items. So "3 objects in
   the Outliner", "one cube in Object Mode" and "a Math node" are different contexts.
-- **Before typing** the list is full, in this order:
+- **Before typing** the list is short, in this order:
   1. ★ rows starred for this context;
-  2. what Magnus used most here (up to 6, score at least 1.5);
+  2. what Magnus used most here (score at least 1.5): Python sends up to 30 (`L` lines), the
+     C++ shows the first 6 that have a usable row (`HR_MAX_LEARNED`), so rows that cannot be
+     shown do not take the slots;
   3. the pro list for this context (`suggestions.STARTERS`, e.g. Batch Rename with 2+ objects
      selected in the Outliner, Merge at Center with 2+ vertices);
-  4. the rows of the context's right-click menu (`suggestions.context_menus()`, e.g.
-     `VIEW3D_MT_object_context_menu`, `VIEW3D_MT_edit_mesh_context_menu`, `NODE_MT_context_menu`,
-     `OUTLINER_MT_object`). A row that a normal menu also has shows under that menu's path.
+  4. the first 8 rows of the context's right-click menu (`HR_MAX_CONTEXT_ROWS`;
+     `suggestions.context_menus()`, e.g. `VIEW3D_MT_object_context_menu`,
+     `VIEW3D_MT_edit_mesh_context_menu`, `NODE_MT_context_menu`, `OUTLINER_MT_object`). A row
+     that a normal menu also has shows under that menu's path;
+  5. only when 1-4 give nothing (Properties, Spreadsheet, Text Editor ...): the 8 rows used most
+     anywhere (`F` lines, `usage.used_anywhere`).
   Rows whose operator is greyed out (poll fails) are left out, except stars.
 - **Typing**: the F3 search over the editor's menus and the top bar, plus the context menu rows
   no other menu has ("Context Menu ▸ ..."). Starred rows come first; equally good matches are

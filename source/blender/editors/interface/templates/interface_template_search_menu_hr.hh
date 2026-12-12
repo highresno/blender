@@ -13,7 +13,11 @@
  * The property holds one instruction per line, fields split by tabs:
  *   M <menu idname>                  also scan this context menu (its rows go to the empty list)
  *   S <key> [<label> <icon>]         starred: first in the empty list and first when typing
- *   G <key> [<label> <icon>]         suggested: in the empty list after the stars, in this order
+ *   L <key> [<label> <icon>]         learned (most used first): the first HR_MAX_LEARNED that
+ *                                    have a usable row go to the empty list after the stars
+ *   G <key> [<label> <icon>]         suggested: in the empty list after those, in this order
+ *   F <key> [<label> <icon>]         fallback (most used anywhere): only when the empty list
+ *                                    would otherwise be empty
  *   W <key> <weight>                 ranks equally good typed matches (learned use)
  *
  * A key is an operator call without "bpy.ops." ("object.modifier_add(type='SUBSURF')"; the
@@ -32,6 +36,13 @@
 
 namespace blender::ui {
 
+/** Most used rows in the empty list. */
+static constexpr int HR_MAX_LEARNED = 6;
+/** Right-click menu rows in the empty list, so it stays short. */
+static constexpr int HR_MAX_CONTEXT_ROWS = 8;
+/** Fallback rows when nothing else fits the context. */
+static constexpr int HR_MAX_FALLBACK = 8;
+
 struct HrSearchSpec {
   std::string key;
   std::string label;
@@ -47,7 +58,9 @@ struct HrSearchKey {
 struct HrSearch {
   Vector<std::string> menus;
   Vector<HrSearchSpec> stars;
+  Vector<HrSearchSpec> learned;
   Vector<HrSearchSpec> suggestions;
+  Vector<HrSearchSpec> fallback;
   Vector<std::pair<std::string, float>> weights;
 
   Set<const MenuSearch_Parent *> context_roots;
@@ -148,11 +161,15 @@ static HrSearch *hr_search_begin(bContext *C, ResourceScope &scope, const char *
     if (kind == "M") {
       hr.menus.append(fields[1]);
     }
-    else if (kind == "S" || kind == "G") {
+    else if (kind == "S" || kind == "L" || kind == "G" || kind == "F") {
       HrSearchSpec spec{fields[1],
                         fields.size() > 2 ? fields[2] : std::string(),
                         fields.size() > 3 ? fields[3] : std::string()};
-      (kind == "S" ? hr.stars : hr.suggestions).append(std::move(spec));
+      Vector<HrSearchSpec> &list = kind == "S" ? hr.stars :
+                                   kind == "L" ? hr.learned :
+                                   kind == "G" ? hr.suggestions :
+                                                 hr.fallback;
+      list.append(std::move(spec));
     }
     else if (kind == "W" && fields.size() > 2) {
       hr.weights.append({fields[1], float(atof(fields[2].c_str()))});
@@ -333,16 +350,44 @@ static void hr_search_prepare(bContext *C, MenuSearch_Data *data)
   auto usable = [](const MenuSearch_Item *item) {
     return (item->state & (BUT_DISABLED | BUT_INACTIVE)) == 0;
   };
+  /* Capped here, after the checks, so rows that cannot be shown do not take the slots. */
+  int learned = 0;
+  for (const HrSearchSpec &spec : hr.learned) {
+    if (learned >= HR_MAX_LEARNED) {
+      break;
+    }
+    MenuSearch_Item *item = find(spec);
+    if (item && usable(item) && listed.add(item)) {
+      hr.empty_list.append(item);
+      learned++;
+    }
+  }
   for (const HrSearchSpec &spec : hr.suggestions) {
     MenuSearch_Item *item = find(spec);
     if (item && usable(item) && listed.add(item)) {
       hr.empty_list.append(item);
     }
   }
+  int context_rows = 0;
   for (MenuSearch_Item *item : context_items) {
+    if (context_rows >= HR_MAX_CONTEXT_ROWS) {
+      break;
+    }
     MenuSearch_Item *shown = twin.lookup_default(item, item);
     if (usable(shown) && listed.add(shown)) {
       hr.empty_list.append(shown);
+      context_rows++;
+    }
+  }
+  if (hr.empty_list.is_empty()) {
+    for (const HrSearchSpec &spec : hr.fallback) {
+      if (hr.empty_list.size() >= HR_MAX_FALLBACK) {
+        break;
+      }
+      MenuSearch_Item *item = find(spec);
+      if (item && usable(item) && listed.add(item)) {
+        hr.empty_list.append(item);
+      }
     }
   }
 

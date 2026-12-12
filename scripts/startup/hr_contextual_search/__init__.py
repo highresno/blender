@@ -26,8 +26,8 @@ from . import contexts, suggestions, usage
 
 FEATURE = "hr_contextual_search"
 SPEC_PROP = "hr_contextual_search"
-MAX_LEARNED = 6     # most used rows shown before the pro list
 MIN_LEARNED = 1.5   # score a row needs to be shown as most used (about two recent uses)
+MAX_SENT = 30       # learned and fallback rows sent to C++, which shows the first usable ones
 
 # Learning skips these: clicks, views and drags that say nothing about what Magnus wants next.
 LEARN_SKIP_MODULES = {"transform", "screen", "ed", "view2d", "ui", "view3d", "anim"}
@@ -86,13 +86,17 @@ def _spec(context, key):
         lines.append("S\t{}\t{}\t{}".format(_clean(item), label, icon))
     used = usage.used(key)
     learned = [i for i in sorted(used, key=used.get, reverse=True)
-               if used[i] >= MIN_LEARNED and i not in starred][:MAX_LEARNED]
+               if used[i] >= MIN_LEARNED and i not in starred][:MAX_SENT]
     for item in learned:
         label, icon = suggestions.label_icon(item) if _exists(item) else ("", "")
-        lines.append("G\t{}\t{}\t{}".format(_clean(item), label, icon))
+        lines.append("L\t{}\t{}\t{}".format(_clean(item), label, icon))
     for item, label, icon in suggestions.starters(key):
         if _exists(item):
             lines.append("G\t{}\t{}\t{}".format(item, label, icon))
+    # Shown only when nothing above and no context menu row fits (Properties, Text Editor ...).
+    for item in usage.used_anywhere(MAX_SENT):
+        label, icon = suggestions.label_icon(item) if _exists(item) else ("", "")
+        lines.append("F\t{}\t{}\t{}".format(_clean(item), label, icon))
     for item, score in used.items():
         lines.append("W\t{}\t{:.3f}".format(_clean(item), score))
     return "\n".join(lines)

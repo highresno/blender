@@ -144,6 +144,16 @@ def used(key):
     return result
 
 
+def used_anywhere(limit):
+    """The item keys used most over all contexts, best first."""
+    now = time.time()
+    total = {}
+    for items in data()["uses"].values():
+        for i, e in items.items():
+            total[i] = total.get(i, 0.0) + _decayed(e, now)
+    return sorted(total, key=total.get, reverse=True)[:limit]
+
+
 def stars(key):
     return list(data()["stars"].get(key, []))
 
