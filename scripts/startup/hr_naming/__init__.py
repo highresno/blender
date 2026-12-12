@@ -45,6 +45,7 @@ DEFAULTS = {
     "other": True,
 }
 SETTINGS = dict(DEFAULTS)
+DIGITS = ("AUTO", "2", "3", "4")
 
 UNDO_MESSAGE = "Number Duplicates"
 TRANSFORM_PREFIXES = ("TRANSFORM_OT_", "OBJECT_OT_duplicate", "NODE_OT_duplicate")
@@ -63,11 +64,17 @@ def load_settings():
     try:
         with open(_settings_path(), encoding="utf-8") as f:
             data = json.load(f)
-        for k in DEFAULTS:
-            if k in data and isinstance(data[k], type(DEFAULTS[k])):
-                SETTINGS[k] = data[k]
     except (OSError, ValueError):
-        pass
+        return
+    if not isinstance(data, dict):
+        return
+    for k in DEFAULTS:
+        if k in data and isinstance(data[k], type(DEFAULTS[k])):
+            SETTINGS[k] = data[k]
+    # Values the UI cannot show or the parser cannot use fall back to the default.
+    if SETTINGS["digits"] not in DIGITS:
+        SETTINGS["digits"] = DEFAULTS["digits"]
+    SETTINGS["delimiter"] = _clean_delimiter(SETTINGS["delimiter"])
 
 
 def save_settings():
@@ -80,17 +87,21 @@ def save_settings():
         pass
 
 
+def _clean_delimiter(value):
+    return "".join(c for c in value if not c.isdigit() and c not in ".@")[:3]
+
+
 def _setting(key, kind):
     def get(self):
         if kind == "enum":
-            return ["AUTO", "2", "3", "4"].index(SETTINGS[key])
+            return DIGITS.index(SETTINGS[key])
         return SETTINGS[key]
 
     def set_(self, value):
         if kind == "enum":
-            value = ["AUTO", "2", "3", "4"][value]
+            value = DIGITS[value]
         elif kind == "delim":
-            value = "".join(c for c in value if not c.isdigit() and c not in ".@")[:3]
+            value = _clean_delimiter(value)
         SETTINGS[key] = value
         save_settings()
         snapshot()
