@@ -90,10 +90,9 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
     in a Render Each Camera queue).
   - The camera is remembered by object name (`applied_cam`): renaming the ruling camera applies
     it again (temporary "Name\*" edits are dropped).
-  - Switching the feature off (or removing it) while a camera rules leaves the camera's values on
-    the scene; the scene's own values stay only in `baseline`.
-- Switch off: the upstream hook panel stays but is hidden (nothing appended). Saved camera and
-  scene data stay in the file; the scene keeps whatever values were last set.
+- Switch off: the upstream hook panel stays but is hidden (nothing appended). Every scene a
+  camera rules gets its own values back (`baseline`, `_restore_scenes` in `__init__.py`); saved
+  camera and scene data stay in the file, and switching on applies the cameras again.
 
 ## On sync
 - New render settings appear in presets by themselves (RNA). Renamed ones are skipped with the
@@ -119,8 +118,10 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
 5. Commit (with `Feature: hr_render_presets`) before running the check: it compares the
    committed `properties_output.py` with upstream's.
 6. Nothing else uses it. Saved files keep `Scene.hr_render_presets` / `Camera.hr_render` as unused
-   system properties (harmless), and each scene keeps the values its ruling camera last set. The
-   library folder `BlenderBrew\presets\render` can be deleted by hand.
+   system properties (harmless). Switch the feature off in Brew Features and save the files
+   that matter first: switching off gives each scene its own values back (else a scene keeps the
+   values its ruling camera last set). The library folder `BlenderBrew\presets\render` can be
+   deleted by hand.
    Tried 2026-12-12 on a scratch branch: steps above leave no `fork: hr_render_presets` and the
    check passes.
 

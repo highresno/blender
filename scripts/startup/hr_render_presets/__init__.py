@@ -61,6 +61,18 @@ HANDLERS = (
 )
 
 
+def _restore_scenes():
+    # Off (and so removal) gives every scene its own values back: a camera that rules the scene
+    # has set its resolution, frames, path, format and preset on it (the scene's are in baseline).
+    for scene in bpy.data.scenes:
+        try:
+            st = getattr(scene, "hr_render_presets", None)
+            if st is not None and st.applied_cam:
+                sync.restore(scene)
+        except Exception:
+            hr_features.report_error(FEATURE)
+
+
 def _register():
     props.register()
     for cls in ops.CLASSES + ui.CLASSES + each_camera.CLASSES:
@@ -80,6 +92,7 @@ def _unregister():
         if fn in handlers:
             handlers.remove(fn)
     each_camera.unregister()
+    _restore_scenes()
     ui.unregister()
     for cls in reversed(ops.CLASSES + ui.CLASSES + each_camera.CLASSES):
         if "bl_rna" in cls.__dict__:
