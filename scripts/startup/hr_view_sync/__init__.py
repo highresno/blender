@@ -18,6 +18,7 @@ from .engine import Engine
 FEATURE = "hr_view_sync"
 INTERVAL = 0.05
 OLD_ADDON = "workspace_view_sync"
+OLD_ADDON_WARNING = "The Workspace View Sync add-on is also enabled: disable it"
 
 engine = Engine(blender_io.IO)
 
@@ -95,6 +96,8 @@ class VIEW3D_PT_hr_view_sync(bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         layout.label(text="Workspace View Sync")
+        if _old_addon_on(context):
+            layout.label(text=OLD_ADDON_WARNING, icon='ERROR')
         col = layout.column()
         for ws in bpy.data.workspaces:
             row = col.row()
@@ -129,8 +132,7 @@ def _old_addon_on(context):
 
 def _draw_settings(layout, context):
     if _old_addon_on(context):
-        layout.label(text="The Workspace View Sync add-on is also enabled: disable it",
-                     icon='ERROR')
+        layout.label(text=OLD_ADDON_WARNING, icon='ERROR')
     layout.label(text="Lock and options: 3D View header (biggest viewport of each window)")
 
 

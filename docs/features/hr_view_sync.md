@@ -62,7 +62,8 @@ GPL-3 as a whole). The files here keep `SPDX-License-Identifier: GPL-3.0-or-late
 - Weak spots: quad view is skipped for the view group. Renaming a workspace loses its choices
   (it syncs everything again). Only the biggest 3D viewport of a window syncs. Side views
   (numpad 1/3/7) are reapplied with `view3d.view_axis` so they stay ortho side views.
-- If the old add-on Workspace View Sync is also enabled, the Brew Features row shows a warning;
+- If the old add-on Workspace View Sync is also enabled, the Brew Features row and the top of the
+  header popover show a warning;
   disable the add-on (two timers and two lock buttons).
 - Shading Settings between different shading modes: if two workspaces sync Shading Settings but
   not Shading Mode (one Solid, one Material Preview), mode-specific values such as the studio
