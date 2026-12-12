@@ -107,7 +107,7 @@ class RENDER_OT_hr_preset_new(Operator):
             self.report({'ERROR'}, "A preset named '{}' already exists".format(name))
             return {'CANCELLED'}
         kind, obj = sync.target(scene)
-        data = presets.capture(scene) if kind == "CAMERA" else sync.own_settings(scene)
+        data = sync.preset_settings(scene, obj) if kind == "CAMERA" else sync.own_settings(scene)
         try:
             presets.library_save(name, data)
         except OSError as ex:

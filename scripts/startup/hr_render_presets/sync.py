@@ -269,6 +269,17 @@ def own_settings(scene):
     return data
 
 
+def preset_settings(scene, obj):
+    """The settings a camera preset is in use with, for a new preset: what the camera itself
+    owns (resolution, its file format) is replaced by the scene's own values."""
+    data = presets.capture(scene)
+    base = _loads(scene.hr_render_presets.baseline)
+    for key in owned_keys(obj):
+        if key in data and key in base:
+            data[key] = base[key]
+    return data
+
+
 def current(scene):
     """(preset name or "", changed since applied)."""
     cached = _dirty_cache.get(scene.name)

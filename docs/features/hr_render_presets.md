@@ -7,7 +7,8 @@
 
 ## What
 - **Render tab, first row: Render Preset.** A dropdown with every preset (name, engine on the
-  right), **New** (asks for a name) and **Edit** (Rename Preset…, Update Preset to Current,
+  right), **New** (asks for a name; while a camera's own preset is in use, the new preset gets
+  the scene's own resolution and format, not the camera's) and **Edit** (Rename Preset…, Update Preset to Current,
   Revert Preset, Delete Preset… with a confirm). A preset holds everything in the Render tab,
   the Output tab's format (resolution, frame rate, file format, encoding) and Color Management.
   Not View Layers / Passes, not the Compositor, not frame range or output path.
