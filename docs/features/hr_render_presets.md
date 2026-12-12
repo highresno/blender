@@ -91,7 +91,8 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
 ## On sync
 - New render settings appear in presets by themselves (RNA). Renamed ones are skipped with the
   console message; check `presets.STRUCTS` and `FIRST` (apply order) against upstream's
-  `rna_scene.cc` (e.g. `media_type` before `file_format`).
+  `rna_scene.cc` / `rna_color.cc` (e.g. `media_type` before `file_format`; display before
+  view transform before look).
 - `properties_output.py`: keep `RENDER_PT_hr_output_top` first in `classes`.
 - `RENDER_PT_context` must still exist (Render tab top) for the preset row.
 - `invoke_props_dialog(title, confirm_text)` and `invoke_confirm(title, message, confirm_text,

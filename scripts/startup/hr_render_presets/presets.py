@@ -25,8 +25,8 @@ import bpy
 STRUCTS = (
     "render",
     "render.image_settings",
-    "render.image_settings.view_settings",
     "render.image_settings.display_settings",
+    "render.image_settings.view_settings",
     "render.ffmpeg",
     "render.bake",
     "cycles",
@@ -34,8 +34,8 @@ STRUCTS = (
     "eevee",
     "display",
     "display.shading",
-    "view_settings",
     "display_settings",
+    "view_settings",
 )
 # The file format part (the camera's File Format sub-panel).
 FORMAT_STRUCTS = (
@@ -45,9 +45,11 @@ FORMAT_STRUCTS = (
     "render.ffmpeg",
 )
 SKIP = {"render": {"filepath"}, "display.shading": {"wireframe_color_type"}}
-# Set these first in their struct: other values depend on them.
+# Set these first in their struct: other values depend on them. STRUCTS order counts too: the
+# display before the view (a display change can reset the view transform), and the view transform
+# before the look (Blender only offers the looks of the current view transform).
 FIRST = ("engine", "media_type", "file_format", "format", "codec", "color_management",
-         "color_mode", "color_depth")
+         "color_mode", "color_depth", "display_device", "view_transform")
 ENGINE_NAMES = {
     'CYCLES': "Cycles",
     'BLENDER_EEVEE': "EEVEE",
