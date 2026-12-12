@@ -36,13 +36,21 @@ def _active_layer(yp):
 
 
 def _color_channel(layer):
-    """The layer's Color channel (blend mode lives there), or None."""
+    """The layer's Color channel (blend mode lives there), or None.
+    Ucupaint's own helper finds it only through an Alpha channel, which Start Layers leaves out
+    (Color only), so fall back to the layer channel of the first RGB channel of the material."""
     common = engine.common()
     try:
         color_ch, _alpha_ch = common.get_layer_color_alpha_ch_pairs(layer)
-        return color_ch
+        if color_ch is not None:
+            return color_ch
+        channels = layer.id_data.yp.channels
+        for i, root_ch in enumerate(channels):
+            if root_ch.type == 'RGB' and i < len(layer.channels):
+                return layer.channels[i]
     except Exception:
-        return None
+        pass
+    return None
 
 
 def _layer_image(layer):
