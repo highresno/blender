@@ -85,11 +85,12 @@ Delete the `fork: hr_node_thumbnails` block in `source/blender/editors/space_nod
 `scripts/startup/hr_node_thumbnails/`, its row in `hr_features/registry.py`,
 `UPSTREAM.md` and `GLOSSARY.md`, and this file. Optionally switch off Preferences › Experimental ›
 Shader Node Previews and delete `hr_node_thumbnails.json` from the config folder. Saved files
-never contain anything of it.
+never contain anything of it. Leave `scripts/startup/bl_ui/space_node.py` alone: the Overlays hook
+there belongs to Preview Active (`hr_node_preview`); our checkbox goes with our package.
 
 Checklist (`python3 scripts/fork/feature.py files hr_node_thumbnails` lists the same):
-- [ ] Delete own files: `scripts/startup/bl_ui/space_node.py`,
-  `scripts/startup/hr_node_thumbnails/`, `docs/features/hr_node_thumbnails.md`.
+- [ ] Delete own files: `scripts/startup/hr_node_thumbnails/`,
+  `docs/features/hr_node_thumbnails.md`.
 - [ ] Undo every `fork: hr_node_thumbnails` edit in:
   `source/blender/editors/space_node/node_draw.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
