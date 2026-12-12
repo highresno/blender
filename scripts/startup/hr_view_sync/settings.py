@@ -42,12 +42,18 @@ def _load():
 
 
 def _save():
-    path = _path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(_data, f, indent=1, sort_keys=True)
-    os.replace(tmp, path)
+    # A click must not raise in the UI if the file cannot be written: the choice still applies
+    # for this session, and the error shows in Brew Features.
+    try:
+        path = _path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_data, f, indent=1, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError:
+        import hr_features
+        hr_features.report_error("hr_view_sync")
 
 
 def enabled():

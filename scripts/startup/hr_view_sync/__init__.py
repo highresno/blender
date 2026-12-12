@@ -20,7 +20,6 @@ INTERVAL = 0.05
 OLD_ADDON = "workspace_view_sync"
 
 engine = Engine(blender_io.IO)
-_last_error = [None]
 
 # (key, name, icon, description); the icons are the add-on's.
 BUTTONS = (
@@ -48,14 +47,9 @@ def _redraw():
 def _tick():
     try:
         engine.tick(settings.enabled())
-        _last_error[0] = None
     except Exception:
-        import traceback
-        msg = traceback.format_exc()
-        if msg != _last_error[0]:  # report each new error once, not 20 times a second
-            _last_error[0] = msg
-            hr_features.report_error(FEATURE, msg)
-    return INTERVAL
+        hr_features.report_error(FEATURE)  # prints a repeating error only once
+    return INTERVAL  # always: Blender drops a timer that raises
 
 
 @persistent
