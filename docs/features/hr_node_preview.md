@@ -79,6 +79,8 @@ value nodes in the viewport".
   while that editor's overlays are off.
 - Known weak spots: the GN viewer is only restored if the user's viewer was linked; shader inside
   node groups is not supported yet.
+- Errors in the timer, the save/load/undo handlers and the viewport text go to Brew Features ›
+  Copy Report (one tree that fails to clean does not stop the others).
 - Switch off: turns preview off and removes helpers. Still active: the C++ that hides nodes with
   `hr_preview` (nothing has it then) and `NodeSocket.hr_inspect_value()` (unused).
 

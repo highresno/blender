@@ -7,10 +7,9 @@
 # C++ in node.cc and node_draw.cc hides them and their links, node_shader_tree.cc keeps them out
 # of final renders. For value nodes (Math, fields) the inputs and result are written in the
 # viewport, read with NodeSocket.hr_inspect_value() (fork C++ in rna_node_socket.cc and
-# node_socket_tooltip.cc). See UPSTREAM.md › Local changes › Preview Active.
+# node_socket_tooltip.cc). See docs/features/hr_node_preview.md.
 
 import time
-import traceback
 
 import bpy
 from bpy.app.handlers import persistent
@@ -57,6 +56,11 @@ _state = {
 _on = {GEOMETRY: False, SHADER: False}
 _socket_choice = {}  # (tree session_uid, node name) -> output identifier picked with Alt+Shift+V.
 _draw_handle = None
+
+
+def _report():
+    import hr_features
+    hr_features.report_error("hr_node_preview")
 
 
 def is_helper(node):
@@ -203,7 +207,7 @@ def clear_tree(tree, ctx=None, restore_viewer=True):
             try:
                 _activate_viewer(tree, theirs[0], ctx)
             except Exception:
-                traceback.print_exc()
+                _report()
     _state["node_counts"].pop(tree.session_uid, None)
     return True
 
@@ -226,7 +230,7 @@ def clear_everywhere(keep=(), restore_viewer=False):
             try:
                 clear_tree(tree, restore_viewer=restore_viewer)
             except Exception:
-                traceback.print_exc()
+                _report()
     _state["managed"] &= set(keep)
     _state["pending"].clear()
 
@@ -528,8 +532,7 @@ def _tick():
     try:
         _sync_all()
     except Exception:
-        import hr_features
-        hr_features.report_error("hr_node_preview")
+        _report()
     return TICK
 
 
@@ -683,6 +686,13 @@ def _draw_values(info, region, scale):
 def _draw_viewport_label():
     if not any(_on.values()):
         return
+    try:
+        _draw_viewport_text()
+    except Exception:
+        _report()
+
+
+def _draw_viewport_text():
     import blf
     context = bpy.context
     region = context.region
@@ -705,25 +715,34 @@ def _draw_viewport_label():
 @persistent
 def _on_save_pre(*_args):
     # A saved file must never carry the preview: the helpers come back on the next tick.
-    clear_everywhere()
+    try:
+        clear_everywhere()
+    except Exception:
+        _report()
 
 
 @persistent
 def _on_load_post(*_args):
     # Files saved by a crash, autosave or another tool can hold helpers: always clean up.
-    _socket_choice.clear()
-    _state["node_counts"].clear()
-    clear_everywhere()
-    # Preview is always off in a file that was just opened.
-    if any(_on.values()):
-        set_on(None, False)
+    try:
+        _socket_choice.clear()
+        _state["node_counts"].clear()
+        clear_everywhere()
+        # Preview is always off in a file that was just opened.
+        if any(_on.values()):
+            set_on(None, False)
+    except Exception:
+        _report()
 
 
 @persistent
 def _on_undo_post(*_args):
-    _state["node_counts"].clear()
-    # Keep the helpers of trees that are being previewed; the tick re-syncs them.
-    clear_everywhere(keep=set(_state["managed"]) if any(_on.values()) else ())
+    try:
+        _state["node_counts"].clear()
+        # Keep the helpers of trees that are being previewed; the tick re-syncs them.
+        clear_everywhere(keep=set(_state["managed"]) if any(_on.values()) else ())
+    except Exception:
+        _report()
 
 
 @persistent
