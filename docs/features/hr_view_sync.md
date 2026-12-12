@@ -16,6 +16,9 @@ The 3D View header (only in the biggest viewport of each window) gets a **lock**
   popover) and **Overlays**.
 - Every synced workspace shows the same view, shading and overlays. When you change one of them in
   a workspace that syncs it, all other workspaces that sync it follow (also in other windows).
+- Shading Settings are shared per shading mode: Solid settings go only to workspaces in Solid,
+  Material Preview settings only to Material Preview, and so on. A workspace that switches mode
+  receives the shared settings of its new mode (if any workspace has been in that mode).
 - A workspace with a button off keeps its own settings for that part (e.g. Shading keeps its own
   lighting). When the button is turned back on, the workspace takes the shared settings; it does
   not send its own to the others.
@@ -55,7 +58,7 @@ GPL-3 as a whole). The files here keep `SPDX-License-Identifier: GPL-3.0-or-late
 - Runs when Workspace View Sync is on in Brew Features and the lock shows in the 3D View header.
 - Errors from the timer and header go to Brew Features › Copy Report (each different error
   once).
-- How it works: a timer every 0.05 s captures each group of the biggest 3D viewport of every
+- How it works: a timer every 0.05 s captures each group (Shading Settings: per shading mode) of the biggest 3D viewport of every
   window whose workspace syncs it. A viewport whose value changed since the last tick becomes the
   source of that group; the others get it applied. Only visible workspaces (one per window) are
   synced, so a workspace catches up when you switch to it.
@@ -65,10 +68,12 @@ GPL-3 as a whole). The files here keep `SPDX-License-Identifier: GPL-3.0-or-late
 - If the old add-on Workspace View Sync is also enabled, the Brew Features row and the top of the
   header popover show a warning;
   disable the add-on (two timers and two lock buttons).
-- Shading Settings between different shading modes: if two workspaces sync Shading Settings but
-  not Shading Mode (one Solid, one Material Preview), mode-specific values such as the studio
-  light / HDRI do not fit the other mode and are skipped silently (each `setattr` that fails is
-  ignored in `blender_io._apply_props`).
+- Shading Settings per mode: the engine works on channels (group, variant); `blender_io.variant`
+  gives the shading type for the `shading` group, so each mode has its own shared state, and
+  `apply` refuses a payload of another mode (a viewport whose mode was just switched gets its new
+  mode's settings on the next tick). Side effect: switching mode in a viewport can change
+  settings that Blender stores once for all modes (e.g. cavity, outline) to that mode's shared
+  values. Shared states live only in memory (gone after restart or file load).
 - Side views: `_set_axis_view` runs `view3d.view_axis` from the timer and sets Preferences ›
   Navigation › Smooth View to 0 for the call (then back). That marks the preferences as changed
   (the "*" on Save Preferences when auto-save is off).

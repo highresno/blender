@@ -212,7 +212,9 @@ def capture(t, group):
         if group == "shading_type":
             return _cap({"type": t.space.shading.type})
         if group == "shading":
-            return _capture_props(t.space.shading, skip=("type",))
+            _key, payload = _capture_props(t.space.shading, skip=("type",))
+            payload["type"] = t.space.shading.type  # settings are shared per shading mode
+            return _cap(payload)
         if group == "overlay":
             return _capture_props(t.space.overlay)
     except Exception:
@@ -228,8 +230,11 @@ def apply(t, group, payload):
             t.space.shading.type = payload["type"]
             ok = True
         elif group == "shading":
-            _apply_props(t.space.shading, payload, skip=("type",))
-            ok = True
+            # Only into a viewport in the same mode (it may have just been switched this tick;
+            # it receives its new mode's settings on the next tick).
+            ok = payload.get("type") == t.space.shading.type
+            if ok:
+                _apply_props(t.space.shading, payload, skip=("type",))
         elif group == "overlay":
             _apply_props(t.space.overlay, payload)
             ok = True
@@ -242,7 +247,18 @@ def apply(t, group, payload):
     return ok
 
 
+def variant(t, group):
+    """Shading Settings are shared per shading mode; other groups have one shared state."""
+    if group == "shading":
+        try:
+            return t.space.shading.type
+        except Exception:
+            return None
+    return None
+
+
 class IO:
     targets = staticmethod(targets)
+    variant = staticmethod(variant)
     capture = staticmethod(capture)
     apply = staticmethod(apply)

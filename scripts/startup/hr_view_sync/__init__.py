@@ -29,7 +29,8 @@ BUTTONS = (
     ("shading_type", "Shading Mode", 'SHADING_TEXTURE',
      "Sync the shading mode (Wireframe, Solid, Material Preview, Rendered)"),
     ("shading", "Shading Settings", 'PREFERENCES',
-     "Sync the shading settings (lighting, color, X-ray, options)"),
+     "Sync the shading settings (lighting, color, X-ray, options), separately for each shading "
+     "mode"),
     ("overlay", "Overlays", 'OVERLAY',
      "Sync the overlay settings"),
 )
