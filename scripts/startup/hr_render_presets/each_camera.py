@@ -6,6 +6,7 @@
 # Ctrl+click: Playblast Each Camera (viewport render of each camera, same format and path).
 
 import bpy
+from bpy.app.handlers import persistent
 from bpy.props import BoolProperty
 from bpy.types import Operator
 
@@ -42,16 +43,19 @@ def summary(scene, obj, playblast):
         preset, x, y, (fmt or "").replace("_", " ").title(), frames, path)
 
 
+@persistent  # Kept when a file is opened (else the queue waits forever).
 def _on_render_init(*_args):
     sync.busy["render"] = True
 
 
+@persistent
 def _on_render_end(*_args):
     sync.busy["render"] = False
     if _state["running"]:
         _state["done"] = True
 
 
+@persistent
 def _on_render_cancel(*_args):
     sync.busy["render"] = False
     if _state["running"]:
