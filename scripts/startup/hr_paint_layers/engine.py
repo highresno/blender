@@ -117,6 +117,44 @@ def _enable_ours():
     _state["status"] = 'READY'
     _state["error"] = ""
     hr_features.clear_error(FEATURE_ID)  # a download that failed before worked now
+    _run_missed_load_handlers()
+
+
+# Ucupaint's load_post handlers (versioning.py). They update a file's Ucupaint data when it is
+# opened, so a file that was opened before we enabled Ucupaint gets them once here.
+_UCUPAINT_LOAD_HANDLERS = ("update_node_tree_libs", "update_routine")
+
+
+def _run_missed_load_handlers():
+    if not bpy.data.filepath:
+        return  # Startup scene: nothing of Ucupaint's in it; later file loads run its handlers.
+    versioning = sys.modules.get(MODULE + ".versioning")
+    for name in _UCUPAINT_LOAD_HANDLERS:
+        handler = getattr(versioning, name, None)
+        if handler is None:
+            continue
+        try:
+            handler(None)
+        except Exception:
+            hr_features.report_error(FEATURE_ID)
+
+
+def keep_ours_from_loading():
+    """Paint Layers is off at start (Brew Features or BLENDER_HR_FEATURES_OFF). Startup scripts
+    register before Blender enables the add-ons in the preferences, so taking Brew's Ucupaint out
+    of that list here means it does not load at all this session. The next session with the
+    feature on enables it again from the same folder (no download)."""
+    try:
+        prefs = bpy.context.preferences
+        if MODULE not in prefs.addons or not installed_by_brew():
+            return  # Not there, or an Ucupaint Magnus installed himself: leave it.
+        if MODULE in sys.modules:  # Already running (Reload Scripts): turn it off properly.
+            import addon_utils
+            addon_utils.disable(MODULE, default_set=True)
+        else:
+            prefs.addons.remove(prefs.addons[MODULE])
+    except Exception:
+        hr_features.report_error(FEATURE_ID)
 
 
 def _tick():

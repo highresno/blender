@@ -82,9 +82,16 @@ and drop in v1, Color only first, workspaces untouched.
 - Weak spots: thumbnails come from Blender's image previews and may lag behind painting; two
   Ucupaint copies (ours and one Magnus installs as an extension later) clash, keep one; Reload
   Scripts turns our Ucupaint off and on again.
-- Brew's Ucupaint is enabled in the channel's preferences (saved). With
-  `BLENDER_HR_FEATURES_OFF=all` (or ids) Paint Layers does not run, but Blender still loads that
-  Ucupaint from the preferences; switching the feature off in Brew Features disables it.
+- Brew's Ucupaint is enabled in the channel's preferences (saved), so it loads with Blender
+  before any file. When Paint Layers is off at start (Brew Features or
+  `BLENDER_HR_FEATURES_OFF`), `register()` in `__init__.py` (a wrapper around the gate) calls
+  `engine.keep_ours_from_loading()`, which removes Brew's Ucupaint from the add-on list before
+  Blender enables add-ons (startup scripts run first), so it does not load at all. The next
+  session with the feature on enables it again (no download); Ucupaint's own preference
+  settings are then back to its defaults.
+- When Brew enables Ucupaint late (first download, or after an off session) and a file is
+  already open, `_run_missed_load_handlers()` runs Ucupaint's `load_post` handlers
+  (`versioning.update_node_tree_libs`, `versioning.update_routine`) once for that file.
 - Ucupaint ships its own updater (Ucupaint's preferences). Updating there replaces the pinned
   3.0.2 code but `.brew_pin.json` still says 3.0.2; don't use it, move the pin instead.
 - Which Ucupaint is "ours": the `ucupaint` add-on folder with `.brew_pin.json`
@@ -98,8 +105,8 @@ and drop in v1, Color only first, workspaces untouched.
 - Official Blender (5.3) opening a file saved with a Layers area shows that area as a 3D
   Viewport; the file is otherwise fine.
 - Not seen on screen when written (built in the cloud): the whole editor's look.
-- Switch off: the Python is unregistered and Brew's Ucupaint is disabled (an Ucupaint Magnus
-  installed himself stays). The C++ editor stays in the Editor Type menu and only shows how to
+- Switch off: the Python is unregistered and Brew's Ucupaint is disabled, also when the
+  feature is off at start (an Ucupaint Magnus installed himself stays). The C++ editor stays in the Editor Type menu and only shows how to
   turn the feature on; it does nothing else.
 
 ## On sync
@@ -111,7 +118,9 @@ active-space check (our call sits after `BLO_read_struct_list(... regionbase)`);
 template) still uses the same SpaceType callbacks (`create`, `free`, `init`, `duplicate`,
 `blend_write`, `ED_region_panels_*`, `ui::template_header`). Ucupaint: check that the pinned
 version still supports the new Blender version (its README / releases), and move the pin on
-purpose (`UCUPAINT_VERSION` in `engine.py`).
+purpose (`UCUPAINT_VERSION` in `engine.py`); when moving it, check that Ucupaint's load
+handlers still have the names in `engine._UCUPAINT_LOAD_HANDLERS`. Check that `bpy.utils.load_scripts()` still
+registers startup scripts before `addon_utils.reset_all()` (needed by `keep_ours_from_loading()`).
 
 ## Remove
 Delete `scripts/startup/hr_paint_layers/` (the whole folder, also an untracked `__pycache__`,

@@ -38,5 +38,12 @@ def _draw_settings(layout, context):
         row.label(text="Ucupaint: {}".format(state.title()), icon='SORTTIME')
 
 
-register, unregister = hr_features.gate("hr_paint_layers", _register, _unregister,
-                                        draw_settings=_draw_settings)
+_gate_register, unregister = hr_features.gate("hr_paint_layers", _register, _unregister,
+                                              draw_settings=_draw_settings)
+
+
+def register():
+    _gate_register()
+    if not hr_features.is_running("hr_paint_layers"):
+        # Off at start: Brew's Ucupaint must not load either (it is enabled in the preferences).
+        engine.keep_ours_from_loading()
