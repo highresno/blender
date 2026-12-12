@@ -365,12 +365,14 @@ def prefix_step(force=()):
     process() still sees what is new. Returns {(attr, uid): old_name}."""
     if S.busy or not S.ready:
         return {}
-    sig = scene_prefix.signature()
     was_on = {e[0] for e in S.sig if e[2]}
-    now_on = {e[0] for e in sig if e[2]}
-    if not was_on and not now_on:
-        S.sig = sig
+    if not was_on and not scene_prefix.any_active():
+        # Nobody uses Scene Prefix: skip signature(), which walks every scene's collections. An
+        # empty S.sig means "none was on", so switching one on later still counts as switched on.
+        S.sig = ()
         return {}
+    sig = scene_prefix.signature()
+    now_on = {e[0] for e in sig if e[2]}
     if sig == S.sig and not force and not _counts_changed():
         return {}
     S.busy = True
