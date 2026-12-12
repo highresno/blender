@@ -64,6 +64,18 @@ GPL-3 as a whole). The files here keep `SPDX-License-Identifier: GPL-3.0-or-late
   (numpad 1/3/7) are reapplied with `view3d.view_axis` so they stay ortho side views.
 - If the old add-on Workspace View Sync is also enabled, the Brew Features row shows a warning;
   disable the add-on (two timers and two lock buttons).
+- Shading Settings between different shading modes: if two workspaces sync Shading Settings but
+  not Shading Mode (one Solid, one Material Preview), mode-specific values such as the studio
+  light / HDRI do not fit the other mode and are skipped silently (each `setattr` that fails is
+  ignored in `blender_io._apply_props`).
+- Side views: `_set_axis_view` runs `view3d.view_axis` from the timer and sets Preferences ›
+  Navigation › Smooth View to 0 for the call (then back). That marks the preferences as changed
+  (the "*" on Save Preferences when auto-save is off).
+- Cost: every tick reads all shading and overlay properties of each window's synced viewport
+  (about 150 values, 20 times a second). If Blender feels slower with it on, start here.
+- Settings file: a broken `hr_view_sync.json` is reported and replaced by defaults on the next
+  click; a file that cannot be written is reported and the choice holds for the session only.
+- Window order: when the lock is turned on, the first window's viewport seeds the shared state.
 - Not seen on screen when written (built in the cloud): look of the popover rows.
 - Switch off: nothing stays active (Python only).
 
@@ -74,8 +86,13 @@ Check that `VIEW3D_HT_header` still exists, that `SpaceView3D.region_3d`, `regio
 `align_active` and `relative`.
 
 ## Remove
-Delete `scripts/startup/hr_view_sync/`, the rows in `hr_features/registry.py`, `GLOSSARY.md`,
-`UPSTREAM.md`, and this file. Delete `<config>/hr_view_sync.json`. Nothing stays in saved files.
+Delete `scripts/startup/hr_view_sync/` and this file. Remove the row in
+`scripts/startup/hr_features/registry.py`, both rows in `GLOSSARY.md` ("Workspace View Sync" and
+"Sync groups") and the row in `UPSTREAM.md` › Local changes. No upstream file has a marker, and no
+other feature uses it. Nothing is stored in .blend files: the WorkSpace and WindowManager
+properties are Python-only. On Magnus's PC, `<config>/hr_view_sync.json` in each channel may be
+deleted (harmless if left). Tried 2026-12-12: these steps leave no `hr_view_sync` in the repo and
+`check_features.py` passes.
 
 Checklist (`python3 scripts/fork/feature.py files hr_view_sync` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_view_sync/`, `docs/features/hr_view_sync.md`.
