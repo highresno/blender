@@ -175,8 +175,12 @@ class RENDER_OT_hr_render_each_camera(Operator):
         return True
 
     def modal(self, context, event):
-        if event.type == 'ESC' and not sync.busy["render"]:
+        if event.type == 'ESC' and not bpy.app.is_job_running('RENDER'):
+            # Esc in the render window cancels the render itself (render_cancel). Here: stop
+            # between cameras, or after a render that ended without render_complete/cancel.
+            sync.busy["render"] = False
             _state["cancelled"] = True
+            _state["done"] = True
         if event.type != 'TIMER':
             return {'PASS_THROUGH'}
         if not _state["done"]:
