@@ -74,6 +74,7 @@ const EnumPropertyItem rna_enum_window_cursor_items[] = {
 #  include "DNA_userdef_types.h"
 
 #  include "ED_geometry.hh"
+#  include "ED_hr_context_bar.hh" /* fork: hr_context_bar */
 #  include "ED_screen.hh"
 
 #  include "BLI_listbase.hh"
@@ -831,6 +832,20 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
   return WM_event_add_simulate(win, &e);
 }
 
+/* fork: hr_context_bar. Icon writer for the Context Bar (logic in hr_context_bar.cc). */
+static bool rna_hr_context_bar_icon_write(const char *svg,
+                                          int builtin_icon,
+                                          const char *filepath,
+                                          int size,
+                                          bool fit,
+                                          float padding,
+                                          const float color[4],
+                                          bool keep_colors)
+{
+  return ED_hr_context_bar_icon_write(
+      svg, builtin_icon, filepath, size, fit, padding, color, keep_colors);
+}
+
 static Scene *rna_Window_find_playing_scene(wmWindow *win, const bool scrub)
 {
   return ED_screen_find_playing_scene(WM_window_get_active_screen(win), scrub);
@@ -1055,6 +1070,23 @@ void RNA_api_wm(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  /* fork: hr_context_bar */
+  func = RNA_def_function(srna, "hr_context_bar_icon_write", "rna_hr_context_bar_icon_write");
+  RNA_def_function_ui_description(
+      func, "Context Bar: write a PNG icon from SVG text or a built-in icon (Blender Brew)");
+  RNA_def_function_flag(func, FUNC_NO_SELF);
+  RNA_def_string(func, "svg", nullptr, 0, "SVG", "SVG text, empty to use the built-in icon");
+  RNA_def_int(func, "builtin_icon", 0, 0, INT_MAX, "Built-in Icon", "", 0, INT_MAX);
+  parm = RNA_def_string(func, "filepath", nullptr, 0, "File Path", "PNG to write");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_int(func, "size", 64, 8, 512, "Size", "", 8, 512);
+  RNA_def_boolean(func, "fit", true, "Fit", "Crop to the drawing's bounding box");
+  RNA_def_float(func, "padding", 0.0f, 0.0f, 8.0f, "Padding", "Out of 16 icon pixels", 0.0f, 8.0f);
+  static const float default_color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+  RNA_def_float_array(func, "color", 4, default_color, 0.0f, 1.0f, "Color", "", 0.0f, 1.0f);
+  RNA_def_boolean(func, "keep_colors", false, "Keep Colors", "");
+  RNA_def_function_return(func, RNA_def_boolean(func, "ok", false, "", ""));
 
   func = RNA_def_function(srna, "fileselect_add", "WM_event_add_fileselect");
   /* Note that a full description is located at:

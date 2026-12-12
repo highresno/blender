@@ -47,6 +47,8 @@ FEATURES = (
             "preset, resolution, frames and output; Output tab: Render Each Camera."),
     Feature("hr_keymap_tweaks", "Keymap Tweaks", True, "hr_keymap_tweaks",
             "Ctrl+Space opens the F3 search; Alt+Space maximizes the area."),
+    Feature("hr_context_bar", "Context Bar", True, "hr_context_bar",
+            "Floating bar with up to 8 buttons you choose, that follows what is selected."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}

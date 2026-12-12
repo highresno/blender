@@ -42,6 +42,7 @@
 #include "ED_node.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
+#include "ED_hr_context_bar.hh" /* fork: hr_context_bar */
 #include "ED_sequencer.hh"
 
 #include "RNA_access.hh"
@@ -1104,6 +1105,7 @@ void ED_screen_set_active_region(bContext *C, wmWindow *win, const int xy[2])
   else {
     screen->active_region = nullptr;
   }
+  ED_hr_context_bar_follow_mouse(C, win, screen, area); /* fork: hr_context_bar */
 
   if (region_prev != screen->active_region || !screen->active_region) {
     WM_window_status_area_tag_redraw(win);

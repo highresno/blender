@@ -44,6 +44,12 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Ucupaint | `engine.UCUPAINT_VERSION` | `scripts/startup/hr_paint_layers/engine.py` | Paint engine under Layers (GPL-3 add-on by Yusuf Umar), downloaded pinned into `<scripts>/addons/ucupaint`. |
 | Render Presets | `hr_render_presets` | `scripts/startup/hr_render_presets/` | Render tab: save all render settings (Render, Output format, Color Management) as a preset; per-camera Render panel; Render Each Camera. |
 | Keymap Tweaks | `hr_keymap_tweaks` | `scripts/startup/hr_keymap_tweaks/` | Ctrl+Space opens the F3 search; Alt+Space maximizes the area. |
+| Context Bar | `hr_context_bar` | `scripts/startup/hr_context_bar/` | Floating bar with up to 8 buttons you choose, that follows what is selected. |
+| Context key | `context.context_key()` | `scripts/startup/hr_context_bar/context.py` | `EDITOR\|MODE\|TYPE\|COUNT` the Context Bar is in (COUNT: 0, 1 or n selected). Broader keys are its fallback chain. |
+| Start button | `START_SETS` | `scripts/startup/hr_context_bar/start_sets.py` | A Context Bar button that ships with Brew. "Touched" once Magnus changes it; updates only improve untouched ones. |
+| Pick mode | `hr_cb_pick_begin/exec`, `hr_context_bar.pick` | `editors/interface/templates/interface_template_search_menu_hr_cb.hh` | F3 search that puts the chosen item on a Context Bar button instead of running it. |
+| Context Bar script | `scripts.run()` | `scripts/startup/hr_context_bar/scripts.py` | Own .py file in <config>/hr_context_bar/scripts with `run(context)`, usable on many buttons. |
+| Icon reference | `"B:NAME"`, `"T:name"`, `"TF:name"`, `"U:file.svg"` | `scripts/startup/hr_context_bar/icons.py` | Blender icon, Tabler outline/filled, own SVG. |
 | Render Preset | `presets.capture()` / `apply()`, `Scene.hr_render_presets.items` | `scripts/startup/hr_render_presets/presets.py` | Named set of render settings. Kept in the shared library folder and copied into the .blend; the file's copy wins. "Name*" = changed since applied. |
 | Preset library | `presets.library_dir()` | `scripts/startup/hr_render_presets/presets.py` | `%LOCALAPPDATA%\BlenderBrew\presets\render`, one JSON per preset, shared by Stable and Experimental. |
 | Scene Settings | `Camera.hr_render.preset == ""` | `scripts/startup/hr_render_presets/props.py` | A camera's preset choice meaning "the scene's own render settings" (it still sets its own resolution, frames and output). |

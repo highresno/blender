@@ -20,6 +20,7 @@ set(SRC
   area_query.cc
   area_utils.cc
   glutil.cc
+  hr_context_bar.cc  # fork: hr_context_bar
   screen_context.cc
   screen_draw.cc
   screen_edit.cc
@@ -45,6 +46,7 @@ set(LIB
   PRIVATE bf::bmesh
   PRIVATE bf::depsgraph
   PRIVATE bf::dna
+  PRIVATE bf::extern::nanosvg  # fork: hr_context_bar
   bf_editor_datafiles
   bf_editor_space_sequencer
   PRIVATE bf::gpu

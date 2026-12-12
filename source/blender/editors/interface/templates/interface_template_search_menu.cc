@@ -32,6 +32,8 @@
 
 #include "BKE_context.hh"
 #include "BKE_global.hh"
+#include "BKE_idprop.hh" /* fork: hr_context_bar */
+#include "BKE_idtype.hh" /* fork: hr_context_bar */
 #include "BKE_screen.hh"
 
 #include "ED_screen.hh"
@@ -128,7 +130,11 @@ struct MenuSearch_Data {
     Button but;
     Block block;
   } context_menu_data;
+
+  int hr_cb_slot = -1; /* fork: hr_context_bar */
 };
+
+#include "interface_template_search_menu_hr_cb.hh" /* fork: hr_context_bar */
 
 static bool menu_item_sort_by_drawstr_full(const MenuSearch_Item &menu_item_a,
                                            const MenuSearch_Item &menu_item_b)
@@ -940,10 +946,13 @@ static void menu_search_arg_free_fn(void *data_v)
   MEM_delete(static_cast<MenuSearch_Data *>(data_v));
 }
 
-static void menu_search_exec_fn(bContext *C, void * /*arg1*/, void *arg2)
+static void menu_search_exec_fn(bContext *C, void *arg1, void *arg2)
 {
   MenuSearch_Item *item = static_cast<MenuSearch_Item *>(arg2);
   if (item == nullptr) {
+    return;
+  }
+  if (hr_cb_pick_exec(C, static_cast<MenuSearch_Data *>(arg1), item)) { /* fork: hr_context_bar */
     return;
   }
   if (item->state & BUT_DISABLED) {
@@ -1141,6 +1150,9 @@ void button_func_menu_search(Button *but, const char *single_menu_idname)
                                  !single_menu_idname;
   MenuSearch_Data *data = menu_items_from_ui_create(
       C, win, area, region, include_all_areas, single_menu_idname);
+  if (!single_menu_idname) {
+    data->hr_cb_slot = hr_cb_pick_begin(C); /* fork: hr_context_bar */
+  }
   button_func_search_set(but,
                          /* Generic callback. */
                          searchbox_create_menu,

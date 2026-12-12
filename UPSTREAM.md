@@ -74,6 +74,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Paint Layers | `hr_paint_layers` | `source/blender/makesdna/DNA_space_enums.h`, `makesrna/intern/rna_space.cc`, `editors/CMakeLists.txt`, `editors/space_api/CMakeLists.txt`, `editors/space_api/spacetypes.cc`, `editors/interface/resources.cc`, `blenkernel/intern/screen.cc` (editor shell in own folder `editors/space_hr_layers/`; downloads Ucupaint, see its doc) |
 | Render Presets | `hr_render_presets` | `scripts/startup/bl_ui/properties_output.py` (empty hook panel `RENDER_PT_hr_output_top` at the top of the Output tab) |
 | Keymap Tweaks | `hr_keymap_tweaks` | `source/blender/windowmanager/intern/wm_operators.cc` (F3 search: the space-bar exception in `wm_search_menu_invoke()` only for a plain Space) |
+| Context Bar | `hr_context_bar` | `source/blender/makesdna/DNA_screen_types.h` (region type 17), `makesrna/intern/rna_screen.cc`, `makesrna/intern/rna_wm_api.cc` (icon writer), `editors/screen/area.cc`, `editors/screen/screen_edit.cc` (show in the area under the mouse), `editors/screen/CMakeLists.txt`, `editors/space_api/spacetypes.cc`, `editors/interface/templates/interface_template_search_menu.cc` (F3 pick mode) (own C++: `editors/screen/hr_context_bar.cc`, `editors/include/ED_hr_context_bar.hh`, `interface_template_search_menu_hr_cb.hh`) |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
 
