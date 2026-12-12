@@ -33,10 +33,13 @@ is unchanged.
      anywhere (`F` lines, `usage.used_anywhere`).
   Rows whose operator is greyed out (poll fails) are left out, except stars.
 - **Typing**: the F3 search over the editor's menus and the top bar, plus the context menu rows
-  no other menu has ("Context Menu ▸ ..."). Starred rows come first; equally good matches are
-  ordered by how much Magnus uses them here.
-- **Ctrl+click / Ctrl+Enter** stars or unstars a row for this context (★ before its path, max 10
-  per context) and reopens the search.
+  no other menu has ("Context Menu ▸ ..."). Among the best matches, starred rows come first
+  (`HR_STAR_WEIGHT`), then the ones Magnus uses most here; a clearly better match still comes
+  before a star.
+- **Ctrl+click / Ctrl+Enter** stars or unstars a row for this context (a star icon instead of
+  the row's own icon, max 10 per context; the 11th removes the oldest and says which) and
+  reopens the search (empty: what was typed is not kept). The name stays as F3 has it, so F3's
+  recent searches still lift a starred row.
 - A pro-list or starred row that no menu has (e.g. a Brew operator) gets its own row with the
   label and icon from `suggestions.py`, run by `wm.hr_contextual_search_run`. Rows of operators
   that are not registered (feature off) are left out.
@@ -115,7 +118,6 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   or the search box handles Ctrl+Enter itself (not checked on screen yet).
 - A broken or hand-edited `hr_contextual_search.json`: bad entries are dropped when it is read
   (stars and scores that are well-formed stay), so the search still opens.
-- If ★ shows as a box, the UI font lacks the glyph (change it in the `.hh`).
 - In the Text Editor and Python Console, Alt+Space passes through (F3's own space-bar rule).
 - Building keys calls `WM_operator_pystring_ex` for every row once per open (a few thousand rows;
   expected well under 50 ms).

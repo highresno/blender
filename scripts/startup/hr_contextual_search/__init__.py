@@ -163,8 +163,13 @@ class WM_OT_hr_contextual_search_pick(Operator):
             return {'CANCELLED'}
         try:
             if self.star:
-                starred = usage.toggle_star(context_key, self.key)
-                self.report({'INFO'}, "Starred here" if starred else "Star removed")
+                starred, dropped = usage.toggle_star(context_key, self.key)
+                if dropped:
+                    label = suggestions.label_icon(dropped)[0] or dropped
+                    self.report({'WARNING'}, "Starred here; {} stars is the most, so {} lost "
+                                "its star".format(usage.MAX_STARS, label))
+                else:
+                    self.report({'INFO'}, "Starred here" if starred else "Star removed")
                 bpy.app.timers.register(_reopen, first_interval=0.05)
                 usage.save()
             else:

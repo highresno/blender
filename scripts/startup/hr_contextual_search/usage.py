@@ -244,14 +244,18 @@ def stars(key):
 
 
 def toggle_star(key, item_id):
-    """Star or unstar; at most MAX_STARS per context (the oldest goes). Returns True if starred."""
+    """Star or unstar; at most MAX_STARS per context (the oldest goes).
+    Returns (starred, the item key that made room or None)."""
     key = contexts.star_key(key)
     current = stars(key)
+    dropped = None
     if item_id in current:
         current.remove(item_id)
         starred = False
     else:
-        current = (current + [item_id])[-MAX_STARS:]
+        current.append(item_id)
+        if len(current) > MAX_STARS:
+            dropped = current.pop(0)
         starred = True
     if current:
         data()["stars"][key] = current
@@ -259,7 +263,7 @@ def toggle_star(key, item_id):
         data()["stars"].pop(key, None)
     _star_keys_changed.add(key)
     _touch()
-    return starred
+    return starred, dropped
 
 
 def all_stars():

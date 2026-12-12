@@ -12,7 +12,8 @@
  *
  * The property holds one instruction per line, fields split by tabs:
  *   M <menu idname>                  also scan this context menu (its rows go to the empty list)
- *   S <key> [<label> <icon>]         starred: first in the empty list and first when typing
+ *   S <key> [<label> <icon>]         starred: first in the empty list, and first among the best
+ *                                    matches when typing; shown with a star icon
  *   L <key> [<label> <icon>]         learned (most used first): the first HR_MAX_LEARNED that
  *                                    have a usable row go to the empty list after the stars
  *   G <key> [<label> <icon>]         suggested: in the empty list after those, in this order
@@ -40,6 +41,8 @@ namespace blender::ui {
 static constexpr int HR_MAX_LEARNED = 6;
 /** Right-click menu rows in the empty list, so it stays short. */
 static constexpr int HR_MAX_CONTEXT_ROWS = 8;
+/** Added to a starred row's weight when typing: above any learned use among equal matches. */
+static constexpr float HR_STAR_WEIGHT = 1000.0f;
 /** Fallback rows when nothing else fits the context. */
 static constexpr int HR_MAX_FALLBACK = 8;
 
@@ -66,7 +69,6 @@ struct HrSearch {
   Set<const MenuSearch_Parent *> context_roots;
   Map<const MenuSearch_Item *, HrSearchKey> keys;
   Map<const MenuSearch_Item *, float> weight;
-  Map<const MenuSearch_Item *, std::string> display;
   Set<const MenuSearch_Item *> starred;
   Set<const MenuSearch_Item *> hidden;
   Vector<MenuSearch_Item *> empty_list;
@@ -401,10 +403,6 @@ static void hr_search_prepare(bContext *C, MenuSearch_Data *data)
       }
     }
   }
-
-  for (const MenuSearch_Item *item : hr.starred) {
-    hr.display.add(item, std::string("★ ") + item->drawwstr_full);
-  }
 }
 
 static void hr_search_add_row(const HrSearch &hr,
@@ -415,11 +413,12 @@ static void hr_search_add_row(const HrSearch &hr,
   if (full) {
     return;
   }
-  const std::string *display = hr.display.lookup_ptr(item);
+  /* A star replaces the row's icon. The name stays as F3 has it, so F3's recent searches (which
+   * match the shown name) still lift it. */
   if (!search_item_add(items,
-                       display ? StringRef(*display) : item->drawwstr_full,
+                       item->drawwstr_full,
                        item,
-                       item->icon,
+                       hr.starred.contains(item) ? int(ICON_SOLO_ON) : item->icon,
                        item->state,
                        0))
   {
@@ -442,22 +441,19 @@ static bool hr_search_update(MenuSearch_Data *data, const char *str, SearchItems
     return true;
   }
 
+  /* StringSearch uses weights only among the best matches, so a star goes first there but not
+   * above a clearly better match. */
   string_search::StringSearch<MenuSearch_Item> search;
   for (MenuSearch_Item &item : data->items) {
     if (!hr.hidden.contains(&item)) {
-      search.add(item.drawwstr_full, &item, item.weight + hr.weight.lookup_default(&item, 0.0f));
+      const float star = hr.starred.contains(&item) ? HR_STAR_WEIGHT : 0.0f;
+      search.add(item.drawwstr_full,
+                 &item,
+                 item.weight + hr.weight.lookup_default(&item, 0.0f) + star);
     }
   }
-  const Vector<MenuSearch_Item *> found = search.query(str);
-  for (MenuSearch_Item *item : found) {
-    if (hr.starred.contains(item)) {
-      hr_search_add_row(hr, items, item, full);
-    }
-  }
-  for (MenuSearch_Item *item : found) {
-    if (!hr.starred.contains(item)) {
-      hr_search_add_row(hr, items, item, full);
-    }
+  for (MenuSearch_Item *item : search.query(str)) {
+    hr_search_add_row(hr, items, item, full);
   }
   return true;
 }
