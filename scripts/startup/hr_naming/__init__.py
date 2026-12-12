@@ -405,31 +405,42 @@ def _chain_timer():
         try:
             with bpy.context.temp_override(**ov):
                 getattr(bpy.ops.ed, what)()
-        except (RuntimeError, AttributeError):
-            pass
+        except RuntimeError:
+            pass  # Nothing left to undo/redo.
+        except Exception:
+            hr_features.report_error("hr_naming")
     return None
+
+
+def _after_undo_redo(what):
+    try:
+        snapshot()
+        if S.chain is None and any(_batch_matches(b) for b in S.batches[-16:]):
+            S.chain = what
+            bpy.app.timers.register(_chain_timer, first_interval=0.0)
+    except Exception:
+        S.chain = None
+        hr_features.report_error("hr_naming")
 
 
 @persistent
 def _on_undo(*_args):
-    snapshot()
-    if S.chain is None and any(_batch_matches(b) for b in S.batches[-16:]):
-        S.chain = "undo"
-        bpy.app.timers.register(_chain_timer, first_interval=0.0)
+    _after_undo_redo("undo")
 
 
 @persistent
 def _on_redo(*_args):
-    snapshot()
-    if S.chain is None and any(_batch_matches(b) for b in S.batches[-16:]):
-        S.chain = "redo"
-        bpy.app.timers.register(_chain_timer, first_interval=0.0)
+    _after_undo_redo("redo")
 
 
 @persistent
 def _on_load(*_args):
     S.batches.clear()
-    snapshot()
+    try:
+        snapshot()
+    except Exception:
+        S.ready = False  # the timer tries again
+        hr_features.report_error("hr_naming")
 
 
 @persistent
@@ -437,14 +448,17 @@ def _on_depsgraph(scene, depsgraph):
     # Only collect here; renaming happens in the timer, outside depsgraph evaluation.
     if S.busy or not SETTINGS["enabled"]:
         return
-    for u in depsgraph.updates:
-        id_ = u.id.original if u.id else None
-        if id_ is None or not rules.BLENDER_SUFFIX.match(id_.name):
-            continue
-        attr = _ID_TYPE_ATTR.get(id_.id_type)
-        # Only names that changed since the last snapshot (an old "Foo.001" that moves is left).
-        if attr and S.names.get((attr, id_.session_uid)) != id_.name:
-            S.renamed.append((attr, id_.session_uid))
+    try:
+        for u in depsgraph.updates:
+            id_ = u.id.original if u.id else None
+            if id_ is None or not rules.BLENDER_SUFFIX.match(id_.name):
+                continue
+            attr = _ID_TYPE_ATTR.get(id_.id_type)
+            # Only names that changed since the last snapshot (an old "Foo.001" that moves is left).
+            if attr and S.names.get((attr, id_.session_uid)) != id_.name:
+                S.renamed.append((attr, id_.session_uid))
+    except Exception:
+        hr_features.report_error("hr_naming")
 
 
 def _modal_running():
@@ -489,7 +503,9 @@ def tick():
                     if copied:
                         bpy.ops.hr_naming.name_scene_copy('INVOKE_DEFAULT')
             except RuntimeError:
-                pass
+                pass  # No undo stack or dialog possible right now.
+            except Exception:  # never let the timer die
+                hr_features.report_error("hr_naming")
     return 0.25
 
 
