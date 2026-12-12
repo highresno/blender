@@ -64,6 +64,11 @@ def _installed_version():
         return None
 
 
+def installed_by_brew():
+    """True if the 'ucupaint' add-on folder was put there by Brew (it has our pin marker)."""
+    return _installed_version() is not None
+
+
 def _enabled_ucupaint():
     """Name of an enabled Ucupaint add-on or extension, if any."""
     for name in bpy.context.preferences.addons.keys():
@@ -187,10 +192,12 @@ def retry():
 
 
 def stop():
-    """Feature switched off: stop checking, and turn off the Ucupaint that Brew installed."""
+    """Feature switched off: stop checking, and turn off the Ucupaint that Brew installed (an
+    Ucupaint Magnus installed himself, even in the same 'ucupaint' folder, stays on)."""
     if bpy.app.timers.is_registered(_tick):
         bpy.app.timers.unregister(_tick)
-    if _state["module"] == MODULE and MODULE in bpy.context.preferences.addons:
+    if (_state["module"] == MODULE and MODULE in bpy.context.preferences.addons
+            and installed_by_brew()):
         import addon_utils
         addon_utils.disable(MODULE, default_set=True)
     _state.update(status='CHECKING', error="", module=None)

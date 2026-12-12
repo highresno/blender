@@ -27,9 +27,10 @@ def _draw_settings(layout, context):
     row = layout.row()
     state = engine.status()
     if state == 'READY':
+        ours = engine.module_name() == engine.MODULE and engine.installed_by_brew()
         row.label(text="Ucupaint: {} ({})".format(
-            engine.module_name(), engine.UCUPAINT_VERSION
-            if engine.module_name() == engine.MODULE else "installed by you"), icon='CHECKMARK')
+            engine.module_name(), engine.UCUPAINT_VERSION if ours else "installed by you"),
+            icon='CHECKMARK')
     elif state == 'ERROR':
         row.label(text="Ucupaint: " + engine.error_text(), icon='ERROR')
         row.operator("brew_layers.retry", text="", icon='FILE_REFRESH')
