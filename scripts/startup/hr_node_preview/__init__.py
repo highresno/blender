@@ -51,7 +51,11 @@ _state = {
     "refresh": False,  # A render ran: recompile previewed materials.
     "id_count": -1,  # Materials + node groups: a change means copies may carry helpers.
     "info": None,  # Values of the previewed Geometry Nodes node, drawn in the viewport.
+    # Just saved: helpers stay out until the file has changes again, so it does not show as
+    # unsaved right after Ctrl+S (putting the helpers back is an edit).
+    "paused_after_save": False,
 }
+PAUSED_LABEL = "Preview Active: paused after saving (click a node to go on)"
 # On/off per editor type: always off at start and after opening a file.
 _on = {GEOMETRY: False, SHADER: False}
 _socket_choice = {}  # (tree session_uid, node name) -> output identifier picked with Alt+Shift+V.
@@ -459,6 +463,14 @@ def _editable(tree, owner):
 def _sync_all():
     if bpy.app.is_job_running('RENDER'):
         return
+    if _state["paused_after_save"]:
+        if not bpy.data.is_dirty:
+            if _state["label"] != PAUSED_LABEL or _state["info"] is not None:
+                _state["label"] = PAUSED_LABEL
+                _state["info"] = None
+                _redraw_views()
+            return
+        _state["paused_after_save"] = False
     seen = set()
     label = ""
     info = _state["info"]
@@ -547,6 +559,8 @@ def set_on(tree_type, on):
     """Turn preview on or off for one editor type (GEOMETRY or SHADER); None means both."""
     for t in ([tree_type] if tree_type else list(_on)):
         _on[t] = on
+    if on:
+        _state["paused_after_save"] = False
     if any(_on.values()):
         # Trees of a type that was just turned off are cleaned by the next tick.
         _state["id_count"] = -1
@@ -555,6 +569,7 @@ def set_on(tree_type, on):
     else:
         _state["label"] = ""
         _state["info"] = None
+        _state["paused_after_save"] = False
         _clear_managed()
         _state["pending"].clear()
     _redraw_views()
@@ -722,6 +737,13 @@ def _on_save_pre(*_args):
 
 
 @persistent
+def _on_save_post(*_args):
+    # Wait for the next change (a click on a node, an edit) before showing the preview again.
+    if any(_on.values()):
+        _state["paused_after_save"] = True
+
+
+@persistent
 def _on_load_post(*_args):
     # Files saved by a crash, autosave or another tool can hold helpers: always clean up.
     try:
@@ -753,6 +775,7 @@ def _on_render_end(*_args):
 
 _handlers = (
     ("save_pre", _on_save_pre),
+    ("save_post", _on_save_post),
     ("load_post", _on_load_post),
     ("undo_post", _on_undo_post),
     ("redo_post", _on_undo_post),

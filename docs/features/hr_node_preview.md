@@ -25,6 +25,10 @@ Emission") for colors, values and vectors; it waits 0.2 s after the last click b
 recompiles. Off: helpers are deleted and the previous active output comes back. The on/off state
 lives only in memory.
 
+After saving (Ctrl+S) the preview pauses (viewport label "paused after saving") until the file
+has changes again, for example a click on a node: putting the helpers back is an edit, and the
+file would otherwise show as unsaved right after saving (Magnus 2026-12-12). Alt+V also resumes.
+
 Safety: helpers are removed before every save (`save_pre`) and on every file load (`load_post`,
 also for autosaves and appended data); copies of materials or node groups made while on are
 cleaned; undo/redo re-syncs; a final render (F12, animation) never uses the hidden output
