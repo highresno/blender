@@ -34,6 +34,9 @@ SKIP_NODES = {
 _on = {GEOMETRY: False, SHADER: False}
 _managed = set()  # session_uid of shader trees whose preview flags we turned on.
 _text_trees = set()  # session_uid of Geometry Nodes trees whose nodes carry TEXT_PROP.
+# Just saved: previews stay out until the file has changes again, so it does not show as unsaved
+# right after Ctrl+S (putting the flags and texts back is an edit).
+_paused = {"after_save": False}
 
 
 def _report():
@@ -154,6 +157,10 @@ def _sync_shader():
 def _tick():
     if not any(_on.values()):
         return None
+    if _paused["after_save"]:
+        if not bpy.data.is_dirty:
+            return TICK
+        _paused["after_save"] = False
     try:
         _sync_shader()
     except Exception:
@@ -169,6 +176,8 @@ def set_on(tree_type, on):
     """Turn Node Previews on or off for one editor type; None means both."""
     for t in ([tree_type] if tree_type else list(_on)):
         _on[t] = on
+    if on:
+        _paused["after_save"] = False
     try:
         _ensure_shader_pref(_on[SHADER])
         if not _on[SHADER]:
@@ -381,6 +390,13 @@ def _on_save_pre(*_args):
 
 
 @persistent
+def _on_save_post(*_args):
+    # Wait for the next change (a click on a node, an edit) before showing the previews again.
+    if any(_on.values()):
+        _paused["after_save"] = True
+
+
+@persistent
 def _on_load_post(*_args):
     try:
         _managed.clear()
@@ -406,6 +422,7 @@ def _on_undo_post(*_args):
 
 _handlers = (
     ("save_pre", _on_save_pre),
+    ("save_post", _on_save_post),
     ("load_post", _on_load_post),
     ("undo_post", _on_undo_post),
     ("redo_post", _on_undo_post),

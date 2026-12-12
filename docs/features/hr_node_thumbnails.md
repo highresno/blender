@@ -9,7 +9,10 @@
 ## What
 Alt+H (or the "Node Previews" checkbox in the node editor's Overlays popover, under Preview
 Active) turns Node Previews on or off, separately in the Geometry Nodes and the Shader editor. It is always off
-at start and after opening a file, and hidden while the editor's overlays are off. While on, every node shows its result above it:
+at start and after opening a file, and hidden while the editor's overlays are off. After saving
+(Ctrl+S) the previews stay away until the file has changes again (a click on a node is enough):
+putting them back is an edit, and the file would otherwise show as unsaved right after saving
+(Magnus 2026-12-12). While on, every node shows its result above it:
 - Shader: Blender's own shader node previews (the experimental preference "Shader Node Previews"
   is switched on while in use) on every node. Flat or 3D is Blender's own Flat | 3D row right under the checkbox
   in Overlays (Overlay › Preview Shape; 3D uses the material's preview
