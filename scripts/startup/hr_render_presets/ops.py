@@ -154,7 +154,10 @@ class RENDER_OT_hr_preset_rename(Operator):
         if presets.exists(scene, new):
             self.report({'ERROR'}, "A preset named '{}' already exists".format(new))
             return {'CANCELLED'}
-        presets.library_rename(old, new)
+        try:
+            presets.library_rename(old, new)
+        except OSError as ex:
+            self.report({'WARNING'}, "Renamed in this file only: {}".format(ex))
         sync._guard[0] = True  # Renaming must not re-apply cameras.
         try:
             for sc in bpy.data.scenes:

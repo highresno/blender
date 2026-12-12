@@ -273,13 +273,12 @@ def library_rename(old, new):
     existing = library().get(old)
     if not existing:
         return
-    data = existing[1]
+    library_save(new, existing[1])  # Save first: a failed save must not lose the preset.
     try:
         os.remove(existing[0])
     except OSError:
         pass
     _invalidate()
-    library_save(new, data)
 
 
 # ---------------------------------------------------------------------------
