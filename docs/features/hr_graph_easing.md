@@ -101,6 +101,12 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   values on all selected keys (not each key's own); use Ctrl+Z for that. With several keys
   selected the graph shows only the reference key. Keys without a neighbour on a side are
   skipped on that side. NLA time mapping is not an issue (only relative positions are used).
+- The Easing tab also shows in the Drivers editor (same editor type) and then shapes driver
+  curves. Ctrl+Alt+C/V work there too.
+- The zoom of the graph is frozen while a handle is dragged (one static value in
+  `interface_template_hr_easing.cc`). If a drag ends without release or Esc reaching the button
+  (for example the panel is closed mid-drag), the zoom stays frozen until the next click on the
+  graph.
 - Not seen on screen when written (built in the cloud): look of the widget and tiles.
 - Switch off: the C++ button type and `UILayout.template_hr_easing` stay compiled in, but
   nothing uses them, so Blender behaves as without the feature.
@@ -114,13 +120,31 @@ passes `tui->wcol_curve`, that `api_ui_item_rna_common()` still exists in `rna_u
 that `context.editable_fcurves` / `active_editable_fcurve` still exist in the Graph Editor.
 
 ## Remove
-Delete `scripts/startup/hr_graph_easing/`, the three own C++ files above, the
-`fork: hr_graph_easing` lines in `UI_interface_c.hh`, `interface_handlers.cc`,
-`interface_widgets.cc`, `CMakeLists.txt` and `rna_ui_api.cc` (or `git revert` the commits), the
-rows in `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, and this file. Delete
-`<config>/hr_graph_easing.json` (and `.bad` / `.tmp` next to it, if any) in both channels'
-config folders. Keys already eased keep their Free handles in saved files
-(plain Blender data).
+Nothing uses this feature. Tried on a scratch branch 2026-12-12 (check passed afterwards).
+1. Delete `scripts/startup/hr_graph_easing/` (whole folder, also `__pycache__`), the three own
+   C++ files above, `scripts/fork/test_hr_graph_easing.py` and this file.
+2. Undo the upstream edits. Each is a marked line plus the lines that belong to it; nothing
+   else of ours is in these five files (`git diff c09c3180 -- <file>` shows exactly these, as
+   long as no upstream sync has happened since; after a sync compare with the sync commit):
+   - `UI_interface_c.hh`: the `HrEasing,` enum line **and the `/** Easing graph ... */` comment
+     line above it** (unmarked), and the marked comment + `template_hr_easing()` declaration.
+   - `CMakeLists.txt`: three lines (one `.cc`, one `.hh`, one `.inc`).
+   - `interface_handlers.cc`: the `case ButtonType::HrEasing:` label in `apply_but()`, the
+     `#include "interface_hr_easing_handler.inc"` line and the blank line after it, and the
+     three-line `case` (`case`, `retval = do_but_HR_EASING(...)`, `break;`) in `do_button()`.
+   - `interface_widgets.cc`: the `#include "interface_hr_easing.hh"` line, and the `case`,
+     `hr_easing_draw(...)`, `break;` and the blank line after them in `draw_button()`.
+   - `rna_ui_api.cc`: the marker comment and the `template_hr_easing` block under it (four
+     lines) plus its blank line.
+   Do not `git revert` the feature's commits: later commits (audit, docs) touch the same doc and
+   shared files, so a revert conflicts.
+3. Remove the row in `hr_features/registry.py`, **both** rows in `GLOSSARY.md` ("Graph Easing"
+   and "Easing (Out / In)") and the row in `UPSTREAM.md` › Local changes.
+4. Add a row to `docs/features/_removed.md` with the id in backticks and the three deleted C++
+   files by full path in the Why column (the check looks for both there).
+5. On Magnus's PC (optional): delete `<config>/hr_graph_easing.json` (and `.bad` / `.tmp` next
+   to it, if any) in both channels' config folders. Keys already eased keep their Free handles
+   in saved files (plain Blender data).
 
 Checklist (`python3 scripts/fork/feature.py files hr_graph_easing` lists the same):
 - [ ] Delete own files: `scripts/fork/test_hr_graph_easing.py`, `scripts/startup/hr_graph_easing/`,
