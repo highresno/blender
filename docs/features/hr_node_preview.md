@@ -101,13 +101,21 @@ Python still has `bpy.ops.node.activate_viewer` (with a `node` context member), 
 ## Remove
 Delete `scripts/startup/hr_node_preview/`, delete every `fork: hr_node_preview` block (node.cc,
 node_draw.cc, node_shader_tree.cc, node_socket_tooltip.cc, rna_node_socket.cc, the line in
-hr_node_straighten) or `git revert` the commits above, remove the row in
-`hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`, and delete this file. Files saved with
-it never contain helpers, so nothing else needs cleaning.
+hr_node_straighten), remove the row in
+`hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`, and delete this file. A marker sits on the first line of each edit (a block can run on for several lines): `git log -p --grep "Feature: hr_node_preview" -- <file>` shows each edit in full. In
+`node.cc` and `node_shader_tree.cc` only this feature edits, so they can be checked out from the
+release commit; `node_draw.cc` also holds Node Previews' block. Remove the
+"Touched by" line in `docs/features/hr_node_straighten.md`. The row in `docs/features/_removed.md`
+must name the commits from before trailers (`4f865cbc`, `b52032b6`), or the check fails on them.
+Files saved with it never contain helpers; an autosave or crash file made while it was on can, and
+after removal they show as ordinary nodes named "HR Preview ..." that can be deleted.
 `hr_node_thumbnails` (Node Previews) uses two parts of this feature: `NodeSocket.hr_inspect_value()`
 for its Geometry Nodes text, and the Overlays hook in `space_node.py` for its checkbox. If Node
 Previews stays, keep that C++ (node_socket_tooltip.cc, rna_node_socket.cc) and the hook, and move
-their markers and doc lines to `hr_node_thumbnails`. Otherwise remove the hook too (the
+their markers and doc lines to `hr_node_thumbnails` (Files, and its Remove checklist: run
+`python3 scripts/fork/feature.py checklist hr_node_thumbnails` again), remove
+`uses=("hr_node_preview",)` from its row in `registry.py` and set its Depends on line to nothing
+(trial removal 2026-12-12: check passed after these steps). Otherwise remove the hook too (the
 `hr_draw_funcs` loop in `NODE_PT_overlay.draw()`) and remove Node Previews as well.
 
 Checklist (`python3 scripts/fork/feature.py files hr_node_preview` lists the same):
@@ -121,5 +129,5 @@ Checklist (`python3 scripts/fork/feature.py files hr_node_preview` lists the sam
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
 - [ ] Features that use it (`hr_node_thumbnails`): follow the notes above.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why, `4f865cbc` `b52032b6`), then run `python3
   scripts/fork/check_features.py`.
