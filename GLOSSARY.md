@@ -43,6 +43,7 @@ UI names can change (keep the old name under Notes). Blender's own terms are not
 | Paint layer / Fill layer / Group | Ucupaint layer type `IMAGE` / `COLOR` / `GROUP` | `scripts/startup/hr_paint_layers/ui.py` | The three new-layer buttons. Fill layer = one color, add a mask to paint where it shows. |
 | Ucupaint | `engine.UCUPAINT_VERSION` | `scripts/startup/hr_paint_layers/engine.py` | Paint engine under Layers (GPL-3 add-on by Yusuf Umar), downloaded pinned into `<scripts>/addons/ucupaint`. |
 | Render Presets | `hr_render_presets` | `scripts/startup/hr_render_presets/` | Render tab: save all render settings (Render, Output format, Color Management) as a preset; per-camera Render panel; Render Each Camera. |
+| Keymap Tweaks | `hr_keymap_tweaks` | `scripts/startup/hr_keymap_tweaks/` | Ctrl+Space opens the F3 search; Alt+Space maximizes the area. |
 | Render Preset | `presets.capture()` / `apply()`, `Scene.hr_render_presets.items` | `scripts/startup/hr_render_presets/presets.py` | Named set of render settings. Kept in the shared library folder and copied into the .blend; the file's copy wins. "Name*" = changed since applied. |
 | Preset library | `presets.library_dir()` | `scripts/startup/hr_render_presets/presets.py` | `%LOCALAPPDATA%\BlenderBrew\presets\render`, one JSON per preset, shared by Stable and Experimental. |
 | Scene Settings | `Camera.hr_render.preset == ""` | `scripts/startup/hr_render_presets/props.py` | A camera's preset choice meaning "the scene's own render settings" (it still sets its own resolution, frames and output). |

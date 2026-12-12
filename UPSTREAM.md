@@ -73,6 +73,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Workspace View Sync | `hr_view_sync` | none |
 | Paint Layers | `hr_paint_layers` | `source/blender/makesdna/DNA_space_enums.h`, `makesrna/intern/rna_space.cc`, `editors/CMakeLists.txt`, `editors/space_api/CMakeLists.txt`, `editors/space_api/spacetypes.cc`, `editors/interface/resources.cc`, `blenkernel/intern/screen.cc` (editor shell in own folder `editors/space_hr_layers/`; downloads Ucupaint, see its doc) |
 | Render Presets | `hr_render_presets` | `scripts/startup/bl_ui/properties_output.py` (empty hook panel `RENDER_PT_hr_output_top` at the top of the Output tab) |
+| Keymap Tweaks | `hr_keymap_tweaks` | `source/blender/windowmanager/intern/wm_operators.cc` (F3 search: the space-bar exception in `wm_search_menu_invoke()` only for a plain Space) |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
 

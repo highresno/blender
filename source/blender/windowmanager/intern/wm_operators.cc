@@ -2137,7 +2137,9 @@ static wmOperatorStatus wm_search_menu_exec(bContext * /*C*/, wmOperator * /*op*
 static wmOperatorStatus wm_search_menu_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   /* Exception for launching via space-bar. */
-  if (event->type == EVT_SPACEKEY) {
+  if (event->type == EVT_SPACEKEY &&
+      !(event->modifier & (KM_CTRL | KM_ALT | KM_OSKEY))) /* fork: hr_keymap_tweaks */
+  {
     bool ok = true;
     ScrArea *area = CTX_wm_area(C);
     if (area) {
