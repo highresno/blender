@@ -101,8 +101,8 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   values on all selected keys (not each key's own); use Ctrl+Z for that. With several keys
   selected the graph shows only the reference key. Keys without a neighbour on a side are
   skipped on that side. NLA time mapping is not an issue (only relative positions are used).
-- The Easing tab also shows in the Drivers editor (same editor type) and then shapes driver
-  curves. Ctrl+Alt+C/V work there too.
+- The Easing tab and Ctrl+Alt+C/V are hidden in the Drivers editor (same editor type, `poll`
+  checks `space.mode != 'DRIVERS'`; Magnus 2026-12-12), so driver curves are never reshaped.
 - The zoom of the graph is frozen while a handle is dragged (one static value in
   `interface_template_hr_easing.cc`). If a drag ends without release or Esc reaching the button
   (for example the panel is closed mid-drag), the zoom stays frozen until the next click on the

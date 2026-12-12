@@ -138,11 +138,16 @@ class HR_GraphEasingProps(PropertyGroup):
 # ---------------------------------------------------------------------------
 # Operators
 
+def _in_graph_editor(context):
+    # Graph Editor with animation curves; not in Drivers mode (Magnus 2026-12-12).
+    space = context.space_data
+    return space is not None and space.type == 'GRAPH_EDITOR' and space.mode != 'DRIVERS'
+
+
 class _GraphPoll:
     @classmethod
     def poll(cls, context):
-        space = context.space_data
-        return space is not None and space.type == 'GRAPH_EDITOR'
+        return _in_graph_editor(context)
 
 
 class GRAPH_OT_hr_easing_copy(_GraphPoll, Operator):
@@ -293,6 +298,10 @@ class GRAPH_PT_hr_easing(Panel):
     bl_category = "Easing"
     bl_label = "Easing"
 
+    @classmethod
+    def poll(cls, context):
+        return _in_graph_editor(context)
+
     def draw(self, context):
         layout = self.layout
         props = context.window_manager.hr_graph_easing
@@ -343,6 +352,10 @@ class GRAPH_PT_hr_easing_presets(Panel):
     bl_category = "Easing"
     bl_label = "Presets"
     bl_parent_id = "GRAPH_PT_hr_easing"
+
+    @classmethod
+    def poll(cls, context):
+        return _in_graph_editor(context)
 
     def draw(self, context):
         layout = self.layout
