@@ -13,7 +13,11 @@ is unchanged.
 - **Context** = the editor under the mouse and what is selected there: mode, active type and
   0 / 1 / 2+ selected. Edit Mesh adds the select mode; node editors use tree type, active node
   type and selected nodes; the Outliner uses the type of its selected items. So "3 objects in
-  the Outliner", "one cube in Object Mode" and "a Math node" are different contexts.
+  the Outliner", "one cube in Object Mode" and "a Math node" are different contexts. The object
+  part is only used in the 3D Viewport, Properties and Image Editor (`contexts.OBJECT_EDITORS`);
+  in other editors (Graph Editor, Sequencer, Text Editor ...) the context is just the editor.
+  Stars are kept without the selection count (`contexts.star_key`): a star on a Math node shows
+  whether one or more Math nodes are selected.
 - **Before typing** the list is short, in this order:
   1. ★ rows starred for this context;
   2. what Magnus used most here (score at least 1.5): Python sends up to 30 (`L` lines), the
@@ -53,6 +57,7 @@ is unchanged.
   `mesh.type(...)`) are dropped when the file is read (`usage._broken_key`).
 - Brew Features row: counts, *Forget Learning* (stars stay) and every star with its context and
   an X (`wm.hr_contextual_search_unstar`), so a star whose row no longer shows can be removed.
+  The context is shown in words (`contexts.describe`: "3D Viewport · Edit Mesh · Mesh · Vertex").
 
 ## Why
 Magnus wanted a Photoshop-like contextual bar (Ctrl+Q) and a command palette, then merged them
@@ -85,8 +90,9 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   `WindowManager["hr_contextual_search"]` and calls `wm.search_menu`; the C++ reads and removes
   it when the search is built, so a plain F3 never sees it. Keys are operator calls as
   `WM_operator_pystring_ex` writes them without `bpy.ops.`, or `prop:<Struct>.<prop>[=<item>]`.
-- Settings and data: `<config>/hr_contextual_search.json` (`v` 3; `uses`: scores per context,
-  `stars`), one per channel. Files from v2 are dropped. Nothing in .blend files.
+- Settings and data: `<config>/hr_contextual_search.json` (`v` 4; `uses`: scores per context,
+  `stars` per context without the count), one per channel. Files from v2 are dropped; v3 files
+  are moved to v4 keys when read (`usage._upgrade_v3`). Nothing in .blend files.
 - Touches other features: none. `suggestions.py` names `node.hr_preview_active`,
   `node.hr_clean_up` and `node.hr_straighten_links` as optional rows; they are left out when
   those features are off.

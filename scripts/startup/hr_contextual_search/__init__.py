@@ -358,7 +358,7 @@ def _draw_settings(layout, _context):
                 row = col.row(align=True)
                 label = suggestions.label_icon(item)[0] or item
                 row.label(text=label, icon='SOLO_ON')
-                row.label(text=context_key)
+                row.label(text=contexts.describe(context_key))
                 op = row.operator(WM_OT_hr_contextual_search_unstar.bl_idname, text="",
                                   icon='X', emboss=False)
                 op.context_key = context_key

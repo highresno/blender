@@ -2,15 +2,16 @@
 # fork: hr_contextual_search. Stars and quiet ranking, per context. One JSON file per channel:
 # <config>/hr_contextual_search.json
 #
-# {"v": 3,
+# {"v": 4,
 #  "uses": {"<context key>": {"<item key>": [score, unix time]}},
-#  "stars": {"<context key>": ["<item key>", ...]}}
+#  "stars": {"<context key without the selection count>": ["<item key>", ...]}}
 #
 # Item keys are operator calls as the F3 search knows them ("object.modifier_add(type='BEVEL')")
 # or "prop:<Struct>.<property>[=<enum item>]" (see interface_template_search_menu_hr.hh).
 # Score: every use adds 1, and the score halves every HALF_LIFE seconds (like Firefox frecency).
 # The most used come first in the empty search; the score also orders equally good typed matches.
-# Scores below PRUNE_BELOW are dropped on save. Files from v2 (other keys) are dropped.
+# Scores below PRUNE_BELOW are dropped on save. Files from v2 (other keys) are dropped;
+# v3 is moved to today's keys (contexts.normalize, contexts.star_key).
 # A context also gets half the score of its parent context (contexts.levels), so use is shared
 # between e.g. one and two selected Math nodes.
 
@@ -33,8 +34,11 @@ def _path():
     return os.path.join(bpy.utils.user_resource('CONFIG'), "hr_contextual_search.json")
 
 
+VERSION = 4
+
+
 def _empty():
-    return {"v": 3, "uses": {}, "stars": {}}
+    return {"v": VERSION, "uses": {}, "stars": {}}
 
 
 def data():
@@ -44,9 +48,11 @@ def data():
         try:
             with open(_path(), encoding="utf-8") as f:
                 loaded = json.load(f)
-            if isinstance(loaded, dict) and loaded.get("v") == 3:
+            if isinstance(loaded, dict) and loaded.get("v") in (3, VERSION):
                 _data["uses"] = _valid_uses(loaded.get("uses"))
                 _data["stars"] = _valid_stars(loaded.get("stars"))
+                if loaded.get("v") == 3:
+                    _upgrade_v3(_data)
         except (OSError, ValueError):
             pass
     return _data
@@ -74,6 +80,24 @@ _BROKEN_NAMES = {"type", "action", "mode", "target"}
 
 def _broken_key(item_id):
     return item_id.partition("(")[0].partition(".")[2] in _BROKEN_NAMES
+
+
+def _upgrade_v3(d):
+    """Move v3 keys to today's: other editors lose the object part, stars the count."""
+    now = time.time()
+    uses = {}
+    for key, items in d["uses"].items():
+        target = uses.setdefault(contexts.normalize(key), {})
+        for i, e in items.items():
+            old = target.get(i)
+            target[i] = [_decayed(e, now) + (_decayed(old, now) if old else 0.0), now]
+    stars = {}
+    for key, items in d["stars"].items():
+        target = stars.setdefault(contexts.star_key(contexts.normalize(key)), [])
+        target += [i for i in items if i not in target]
+    d["uses"] = uses
+    d["stars"] = {k: v[-MAX_STARS:] for k, v in stars.items()}
+    _touch()
 
 
 def _valid_stars(stars):
@@ -155,11 +179,12 @@ def used_anywhere(limit):
 
 
 def stars(key):
-    return list(data()["stars"].get(key, []))
+    return list(data()["stars"].get(contexts.star_key(key), []))
 
 
 def toggle_star(key, item_id):
     """Star or unstar; at most MAX_STARS per context (the oldest goes). Returns True if starred."""
+    key = contexts.star_key(key)
     current = stars(key)
     if item_id in current:
         current.remove(item_id)
