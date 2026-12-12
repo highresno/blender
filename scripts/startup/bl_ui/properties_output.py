@@ -50,6 +50,14 @@ class RenderOutputButtonsPanel:
         return (context.engine in cls.COMPAT_ENGINES)
 
 
+class RENDER_PT_hr_output_top(Panel):  # fork: hr_render_presets
+    # Empty hook at the top of the Output tab; Render Presets appends its button here.
+    bl_space_type, bl_region_type, bl_context = 'PROPERTIES', 'WINDOW', "output"
+    bl_label, bl_options = "", {'HIDE_HEADER'}
+    poll = classmethod(lambda cls, _context: len(getattr(cls.draw, "_draw_funcs", ())) > 1)
+    draw = lambda self, _context: None
+
+
 class RENDER_PT_format(RenderOutputButtonsPanel, Panel):
     bl_label = "Format"
     COMPAT_ENGINES = {
@@ -727,6 +735,7 @@ classes = (
     RENDER_PT_ffmpeg_presets,
     RENDER_MT_framerate_presets,
     RENDER_MT_pixeldensity_presets,
+    RENDER_PT_hr_output_top,  # fork: hr_render_presets
     RENDER_PT_format,
     RENDER_PT_frame_range,
     RENDER_PT_time_stretching,

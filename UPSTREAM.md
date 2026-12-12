@@ -73,6 +73,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Workspace View Sync | `hr_view_sync` | none |
 | Paint Layers | `hr_paint_layers` | `source/blender/makesdna/DNA_space_enums.h`, `makesrna/intern/rna_space.cc`, `editors/CMakeLists.txt`, `editors/space_api/CMakeLists.txt`, `editors/space_api/spacetypes.cc`, `editors/interface/resources.cc` (editor shell in own folder `editors/space_hr_layers/`; downloads Ucupaint, see its doc) |
 | Contextual Search | `hr_contextual_search` | `source/blender/editors/interface/templates/interface_template_search_menu.cc` (F3 menu search: 7 hooks into the new `interface_template_search_menu_hr.hh` beside it) |
+| Render Presets | `hr_render_presets` | `scripts/startup/bl_ui/properties_output.py` (empty hook panel `RENDER_PT_hr_output_top` at the top of the Output tab) |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
 

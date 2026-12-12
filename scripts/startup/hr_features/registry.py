@@ -45,6 +45,9 @@ FEATURES = (
     Feature("hr_contextual_search", "Contextual Search", True, "hr_contextual_search",
             "Alt+Space: F3 search with what fits the selection under the mouse first; "
             "Ctrl+click stars a row there."),
+    Feature("hr_render_presets", "Render Presets", True, "hr_render_presets",
+            "Render tab: save all render settings as a preset; each camera can have its own "
+            "preset, resolution, frames and output; Output tab: Render Each Camera."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}
