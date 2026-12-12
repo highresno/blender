@@ -130,6 +130,7 @@ def _tick():
             if result != "ok":
                 _state["status"] = 'ERROR'
                 _state["error"] = result or "Download failed"
+                hr_features.report_error(FEATURE_ID, _state["error"])
                 _redraw()
                 return None
             _enable_ours()
@@ -173,6 +174,8 @@ def _redraw():
     if wm is None:
         return
     for window in wm.windows:
+        if window.screen is None:
+            continue
         for area in window.screen.areas:
             if area.type == 'BREW_LAYERS':
                 area.tag_redraw()
