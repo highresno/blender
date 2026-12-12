@@ -265,7 +265,8 @@ def check():
         problems.append("shallow clone: cannot check for unmarked upstream edits "
                         "(git fetch --unshallow)")
         touched = set()
-    all_docs = "\n".join(docs.values())
+    # A removed feature's own files are named in its _removed.md row.
+    all_docs = "\n".join(docs.values()) + "\n" + (read(REMOVED_DOC) or "")
     marked = set(marked)
     for path in sorted(touched - marked):
         if not os.path.exists(os.path.join(ROOT, path)):
