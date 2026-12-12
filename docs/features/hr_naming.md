@@ -65,20 +65,35 @@ files they touched are back to upstream).
   object, collection or world count changes (`scene_prefix.signature()`), or data-blocks are added.
   Swapping objects between scenes without changing counts waits for the next change or Update.
   Taking a prefix off can rename another scene's item in the clash (Stol -> Stol_01, Stol_02).
+- The timer (`tick`, every 0.25 s) works from a snapshot of every data-block's `session_uid` and
+  name; "new" means "not in the snapshot". Switching the feature off and on resets it, so nothing
+  made while it was off is renumbered. Errors in the timer, handlers and undo chain show in the
+  Brew Features row.
+- A name that ends in `_<number>` counts as already numbered, even when the number is a year or a
+  size: duplicating `Shelf_120` gives `Shelf_0120`, `Shelf_0121` (Auto digits), and a typed
+  `Cube_00` becomes `Cube_01`.
+- With Number Duplicates off, a clash while taking a Scene Prefix off keeps Blender's `.001`.
 - Full copy is recognised as: exactly one new scene with a `.001` name whose objects are new.
   Undo after the dialog undoes the rename first, then the prefix and copy.
 - Switch off: no renaming at all, and nothing stays active (no C++). Names already given stay,
   prefixes included; `hr_scene_prefix`/`hr_prefix` stay in files as plain custom properties.
 
 ## On sync
-Check that `Window.modal_operators`, `ID.session_uid`, the `undo_post`/`redo_post`/
-`depsgraph_update_post`/`load_post` handlers and the Outliner menus `OUTLINER_MT_object`,
-`OUTLINER_MT_collection`, `OUTLINER_MT_context_menu`, `OUTLINER_MT_id_data` still exist. If
+Check that `Window.modal_operators`, `ID.session_uid`, `ID.is_embedded_data`,
+`Collection.children_recursive`, the `undo_post`/`redo_post`/`depsgraph_update_post`/`load_post`
+handlers, the Outliner header `OUTLINER_HT_header` (and `SpaceOutliner.display_mode` values
+`VIEW_LAYER`/`SCENES`), the Outliner menus `OUTLINER_MT_object`, `OUTLINER_MT_collection`,
+`OUTLINER_MT_context_menu`, `OUTLINER_MT_id_data`, and `invoke_props_dialog(title=,
+confirm_text=)` still exist. The id types in `_ID_TYPE_ATTR` (`__init__.py`) must match
+`ID.id_type` (e.g. `GREASEPENCIL_V3`); a new data-block kind upstream is not numbered until it is
+added there and to `CATEGORIES`. If
 upstream changes the `.001` format (`id_name_final_build`), update `BLENDER_SUFFIX` in `rules.py`.
 
 ## Remove
 In one commit: delete `scripts/startup/hr_naming/`, remove the rows in `hr_features/registry.py`,
-`GLOSSARY.md` and `UPSTREAM.md`, and delete this file. Optionally delete `hr_naming.json` from both
+`GLOSSARY.md` (two rows: Duplicate Names and Scene Prefix; also drop the "Number Duplicates"
+example in the Switch row) and `UPSTREAM.md`, and delete this file. No other feature uses it and
+it has no upstream edits, so nothing else changes. Optionally delete `hr_naming.json` from both
 config folders. Names already given (`Name_01`, `Bad_Cube_01`) stay in saved files as plain names; to take the
 prefixes off first, switch Scene Prefix off in each scene before removing. `hr_scene_prefix` and
 `hr_prefix` remain as custom properties (harmless; delete in Custom Properties if wanted).

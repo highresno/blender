@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # fork: hr_naming. Naming rules for Magnus's duplicate names (Stol_01, Stol_02 instead of Stol, Stol.001).
-# Pure Python, no bpy, so it can be tested on its own. See UPSTREAM.md › Duplicate names.
+# Pure Python, no bpy, so it can be tested on its own. Doc: docs/features/hr_naming.md.
 
 import re
 
