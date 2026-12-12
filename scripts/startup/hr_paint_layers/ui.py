@@ -86,10 +86,16 @@ def _with_popups_skipped(op_call):
     if prefs is not None and old is not None:
         prefs.skip_property_popups = True
     try:
-        return op_call()
+        result = op_call()
     finally:
         if prefs is not None and old is not None:
             prefs.skip_property_popups = old
+    # With Shift, Ucupaint opens its options dialog and returns RUNNING_MODAL. Our wrapper has no
+    # modal handler, so it must end here (the dialog runs Ucupaint's operator on OK, with its
+    # own undo step); returning RUNNING_MODAL would leave the wrapper operator dangling.
+    if 'RUNNING_MODAL' in result:
+        return {'CANCELLED'}
+    return result
 
 
 # ---------------------------------------------------------------------------
