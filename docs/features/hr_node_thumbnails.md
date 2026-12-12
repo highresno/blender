@@ -39,11 +39,12 @@ instead of our own text drawing.
     `hr_thumb_text`, only while the editor's overlays are on. Appended last, so it is the top row.
 - Settings and data:
   - Shader nodes whose preview flag we turned on carry the custom property `hr_thumb`; the flag
-    and the property are removed when turned off, before every save and on every load, so files
-    never keep them.
+    and the property are removed when turned off, before every save, on every load and after
+    undo/redo (an undo step taken while on can bring them back), so files never keep them.
   - Geometry Nodes nodes carry the custom property `hr_thumb_text` (the text shown) while shown;
-    removed when turned off, when the tree is no longer shown, before every save and on every
-    load. An undo step may bring old texts back for up to 0.25 s.
+    removed when turned off, when the tree is no longer shown, before every save, on every
+    load and after undo/redo where Node Previews is off. Where it is on, an undo step may bring
+    old texts back for up to 0.25 s.
   - `<config>/hr_node_thumbnails.json` exists only while we have switched the experimental
     preference `use_shader_node_previews` on; at the next start (or when turned off) the
     preference is switched back off and the file deleted. The preference is in the channel's own

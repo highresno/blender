@@ -393,9 +393,22 @@ def _on_load_post(*_args):
         _report()
 
 
+@persistent
+def _on_undo_post(*_args):
+    # Undo can bring back preview flags or texts from a step taken while Node Previews was on.
+    # Clean them where it is off now; trees still shown are re-synced by the tick.
+    try:
+        restore_everywhere(keep=set(_managed) if _on[SHADER] else ())
+        clear_texts_everywhere(keep=set(_text_trees) if _on[GEOMETRY] else ())
+    except Exception:
+        _report()
+
+
 _handlers = (
     ("save_pre", _on_save_pre),
     ("load_post", _on_load_post),
+    ("undo_post", _on_undo_post),
+    ("redo_post", _on_undo_post),
 )
 
 classes = (
