@@ -272,7 +272,9 @@ def check():
     marked = set(marked)
     for path in sorted(touched - marked):
         if not os.path.exists(os.path.join(ROOT, path)):
-            if path not in all_docs:
+            # A file we added and later deleted again (a removed feature) is clean; only a
+            # deleted upstream file must be documented.
+            if in_release(path) and path not in all_docs:
                 problems.append("{}: deleted by our commits but no feature doc names it".format(path))
         elif not back_to_upstream(path):
             problems.append("{}: changed by our commits ({}) but has no 'fork: <id>' marker".format(
