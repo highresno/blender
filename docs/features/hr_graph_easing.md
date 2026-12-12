@@ -160,5 +160,9 @@ Checklist (`python3 scripts/fork/feature.py files hr_graph_easing` lists the sam
   `source/blender/makesrna/intern/rna_ui_api.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
-  scripts/fork/check_features.py`.
+- [ ] Add a row to `docs/features/_removed.md` (`hr_graph_easing` in backticks, date, why; name the
+  deleted files `scripts/fork/test_hr_graph_easing.py`,
+  `source/blender/editors/interface/interface_hr_easing.hh`,
+  `source/blender/editors/interface/interface_hr_easing_handler.inc`,
+  `source/blender/editors/interface/templates/interface_template_hr_easing.cc`), commit, then run
+  `python3 scripts/fork/check_features.py`.

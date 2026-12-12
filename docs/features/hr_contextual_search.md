@@ -132,5 +132,7 @@ Checklist (`python3 scripts/fork/feature.py files hr_contextual_search` lists th
   `source/blender/editors/interface/templates/interface_template_search_menu.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
-  scripts/fork/check_features.py`.
+- [ ] Add a row to `docs/features/_removed.md` (`hr_contextual_search` in backticks, date, why; name
+  the deleted files
+  `source/blender/editors/interface/templates/interface_template_search_menu_hr.hh`), commit, then
+  run `python3 scripts/fork/check_features.py`.

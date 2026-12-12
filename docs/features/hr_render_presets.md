@@ -129,5 +129,5 @@ Checklist (`python3 scripts/fork/feature.py files hr_render_presets` lists the s
 - [ ] Undo every `fork: hr_render_presets` edit in: `scripts/startup/bl_ui/properties_output.py`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
-  scripts/fork/check_features.py`.
+- [ ] Add a row to `docs/features/_removed.md` (`hr_render_presets` in backticks, date, why),
+  commit, then run `python3 scripts/fork/check_features.py`.

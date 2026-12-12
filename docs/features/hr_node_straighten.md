@@ -123,5 +123,6 @@ Checklist (`python3 scripts/fork/feature.py files hr_node_straighten` lists the 
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
 - [ ] Features that use it (`hr_node_snap`): follow the notes above.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why, `4bf51864`), then run `python3
+- [ ] Add a row to `docs/features/_removed.md` (`hr_node_straighten` in backticks, date, why; list
+  the commits without trailer `4bf51864`), commit, then run `python3
   scripts/fork/check_features.py`.

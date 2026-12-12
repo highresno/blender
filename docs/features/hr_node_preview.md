@@ -129,5 +129,6 @@ Checklist (`python3 scripts/fork/feature.py files hr_node_preview` lists the sam
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
 - [ ] Features that use it (`hr_node_thumbnails`): follow the notes above.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why, `4f865cbc` `b52032b6`), then run `python3
+- [ ] Add a row to `docs/features/_removed.md` (`hr_node_preview` in backticks, date, why; list the
+  commits without trailer `4f865cbc`, `b52032b6`), commit, then run `python3
   scripts/fork/check_features.py`.

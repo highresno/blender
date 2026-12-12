@@ -113,5 +113,7 @@ Checklist (`python3 scripts/fork/feature.py files hr_node_snap` lists the same):
   `source/blender/makesrna/intern/rna_space_api.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+- [ ] Add a row to `docs/features/_removed.md` (`hr_node_snap` in backticks, date, why; name the
+  deleted files `source/blender/editors/transform/hr_node_snap.cc`,
+  `source/blender/editors/transform/hr_node_snap.hh`), commit, then run `python3
   scripts/fork/check_features.py`.

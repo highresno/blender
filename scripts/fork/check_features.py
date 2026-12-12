@@ -226,7 +226,8 @@ def check():
     packages = {f.package for f in reg.FEATURES if f.package}
     for name in sorted(os.listdir(STARTUP)):
         if name.startswith("hr_") and os.path.isdir(os.path.join(STARTUP, name)) \
-                and name not in packages:
+                and name not in packages \
+                and set(os.listdir(os.path.join(STARTUP, name))) - {"__pycache__"}:
             problems.append("scripts/startup/{}: not in hr_features/registry.py".format(name))
 
     for name in sorted(os.listdir(os.path.join(ROOT, "docs", "features"))):
@@ -312,6 +313,20 @@ def check():
     # doc's header or Files section (or lies in a feature's package), so "remove <feature>"
     # finds every file. Shared files (FORK.md, AGENTS.md, ...) and docs/ are Fork Tooling's.
     removed = read(REMOVED_DOC) or ""
+
+    # A doc's header and Files name only files that exist (a removed feature's or a moved file
+    # left behind in another doc misleads the next "remove").
+    for f in reg.FEATURES:
+        doc = docs.get(f.id, "")
+        text = doc.partition("## What")[0] + section(doc, "Files")
+        pkg = "scripts/startup/{}/".format(f.package) if f.package else ""
+        for tok in re.findall(r"`([^`\s<>*%]+)`", text):
+            if "/" not in tok or not re.search(r"\.[A-Za-z]{1,4}$|/$", tok):
+                continue
+            if not any(os.path.exists(os.path.join(ROOT, p + tok))
+                       for p in ("", "source/blender/", pkg)):
+                problems.append("{}: names `{}` under Files, but it does not exist".format(
+                    reg.doc_path(f.id), tok))
     files_text = "\n".join(d.partition("## What")[0] + section(d, "Files") for d in docs.values())
     if touched is not None:
         for path in sorted(touched_upstream_files(own_too=True)):

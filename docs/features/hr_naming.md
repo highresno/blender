@@ -113,5 +113,6 @@ Checklist (`python3 scripts/fork/feature.py files hr_naming` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_naming/`, `docs/features/hr_naming.md`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
-  scripts/fork/check_features.py`.
+- [ ] Add a row to `docs/features/_removed.md` (`hr_naming` in backticks, date, why; list the
+  commits without trailer `0881f1ab`, `3fa46eed`, `8b8f3487`, `9a2dfabc`, `d4a258b9`), commit, then
+  run `python3 scripts/fork/check_features.py`.

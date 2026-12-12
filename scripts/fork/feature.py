@@ -145,8 +145,14 @@ def _checklist_text(fid):
     if c["users"]:
         out.append("- [ ] Features that use it ({}): follow the notes above.".format(
             q(u.id for u in c["users"])))
-    out.append("- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run "
-               "`python3 scripts/fork/check_features.py`.")
+    extra = ""
+    other = [p for p in c["own"] if not p.startswith("scripts/startup/hr_")]
+    if other:
+        extra += "; name the deleted files {}".format(q(other))
+    if c["older"]:
+        extra += "; list the commits without trailer {}".format(q(c["older"]))
+    out.append("- [ ] Add a row to `docs/features/_removed.md` (`{}` in backticks, date, why{}), "
+               "commit, then run `python3 scripts/fork/check_features.py`.".format(fid, extra))
     return "".join(textwrap.fill(line, 100, subsequent_indent="  ", break_long_words=False,
                                  break_on_hyphens=False) + "\n" for line in out)
 

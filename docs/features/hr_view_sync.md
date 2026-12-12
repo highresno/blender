@@ -98,5 +98,5 @@ Checklist (`python3 scripts/fork/feature.py files hr_view_sync` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_view_sync/`, `docs/features/hr_view_sync.md`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
-  scripts/fork/check_features.py`.
+- [ ] Add a row to `docs/features/_removed.md` (`hr_view_sync` in backticks, date, why), commit,
+  then run `python3 scripts/fork/check_features.py`.
