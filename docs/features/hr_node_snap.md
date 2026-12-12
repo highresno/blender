@@ -92,11 +92,15 @@ still `TFM_MODAL_PRECISION` (and sets `t->mouse.precision` there), and that
 
 ## Remove
 Delete `scripts/startup/hr_node_snap/`, `source/blender/editors/transform/hr_node_snap.cc` and
-`.hh`, the `fork: hr_node_snap` lines in `transform.cc`, `transform_convert_node.cc`,
-`CMakeLists.txt` and `rna_space_api.cc` (or `git revert` the commits), the rows in
+`.hh`, the `fork: hr_node_snap` edits in `transform.cc`, `transform_convert_node.cc`,
+`CMakeLists.txt` and `rna_space_api.cc` (only this feature edits these four files, so they can
+be checked out from the release commit; the block in `rna_space_api.cc` is 13 lines under one
+marker), the rows in
 `hr_features/registry.py`, `GLOSSARY.md`, `UPSTREAM.md`, the hr_node_snap note in
 `docs/features/hr_node_straighten.md` › Remove, and this file. Delete
-`<config>/hr_node_snap.json`. Nothing is stored in .blend files.
+`<config>/hr_node_snap.json`. Nothing is stored in .blend files. In `docs/features/_removed.md`
+put the id in backticks (`` `hr_node_snap` ``), as the check looks for it that way. (Trial
+removal 2026-12-12: check passed after these steps.)
 
 Checklist (`python3 scripts/fork/feature.py files hr_node_snap` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_node_snap/`,
