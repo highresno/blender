@@ -93,7 +93,18 @@ upstream changes the `.001` format (`id_name_final_build`), update `BLENDER_SUFF
 In one commit: delete `scripts/startup/hr_naming/`, remove the rows in `hr_features/registry.py`,
 `GLOSSARY.md` (two rows: Duplicate Names and Scene Prefix; also drop the "Number Duplicates"
 example in the Switch row) and `UPSTREAM.md`, and delete this file. No other feature uses it and
-it has no upstream edits, so nothing else changes. Optionally delete `hr_naming.json` from both
+it has no upstream edits, so nothing else changes. Delete the whole package folder, also an
+untracked `__pycache__` left in it (an `hr_*` folder without a registry row fails the check).
+
+The row in `docs/features/_removed.md` must carry what only this doc names, or the check fails
+once the doc is gone: the commits from before trailers (`3fa46eed`, `9a2dfabc`, `d4a258b9`) and the
+deleted file `source/blender/editors/include/HR_scene_tag.hh`, e.g.
+``| `hr_naming` | Duplicate Names | <date> | <why> | <last hash>; before trailers: `3fa46eed`,
+`9a2dfabc`, `d4a258b9`; deleted file `source/blender/editors/include/HR_scene_tag.hh` |``.
+Then regenerate the hr_features doc's checklist (`python3 scripts/fork/feature.py checklist
+hr_features`), which names `scripts/startup/hr_naming/__init__.py` for the `gate()` call. The
+example ids `hr_naming,hr_node_preview` in `hr_features/registry.py` and `hr_features.md` may stay
+(they are text) or be changed to another id. Optionally delete `hr_naming.json` from both
 config folders. Names already given (`Name_01`, `Bad_Cube_01`) stay in saved files as plain names; to take the
 prefixes off first, switch Scene Prefix off in each scene before removing. `hr_scene_prefix` and
 `hr_prefix` remain as custom properties (harmless; delete in Custom Properties if wanted).
