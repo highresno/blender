@@ -57,6 +57,8 @@ def context_menus(key, context):
     return [menu] if menu else []
 
 
+# Add Node search (Shift+A › Search...; node.add_search is gone).
+_ADD_NODE = "wm.search_single_menu(menu_idname='NODE_MT_add')"
 _APPLY_SCALE = "object.transform_apply(location=False, rotation=False, scale=True)"
 
 STARTERS = (
@@ -163,7 +165,7 @@ STARTERS = (
     )),
     # Node editors
     ("NODE_EDITOR/", (
-        ("node.add_search", "Add Node", 'VIEWZOOM'),
+        (_ADD_NODE, "Add Node", 'VIEWZOOM'),
         ("node.view_all", "Frame All", 'NONE'),
     )),
     ("NODE_EDITOR/GeometryNodeTree/GeometryNodeGroup/1", (
@@ -194,12 +196,12 @@ STARTERS = (
         ("node.delete_reconnect", "Dissolve", 'NONE'),
     )),
     ("NODE_EDITOR/GeometryNodeTree/NONE/0", (
-        ("node.add_search", "Add Node", 'VIEWZOOM'),
+        (_ADD_NODE, "Add Node", 'VIEWZOOM'),
         ("node.view_all", "Frame All", 'NONE'),
         ("node.hr_clean_up", "Clean Up", 'NONE'),
     )),
     ("NODE_EDITOR/ShaderNodeTree/NONE/0", (
-        ("node.add_search", "Add Node", 'VIEWZOOM'),
+        (_ADD_NODE, "Add Node", 'VIEWZOOM'),
         ("node.view_all", "Frame All", 'NONE'),
         ("node.hr_clean_up", "Clean Up", 'NONE'),
     )),

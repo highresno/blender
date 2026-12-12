@@ -3,7 +3,7 @@
 - Since: 2026-12-11 (v3 on the F3 search: 2026-12-12)
 - Switch: Preferences › Add-ons › Brew Features › Contextual Search
 - Package: `scripts/startup/hr_contextual_search/`
-- Depends on: nothing
+- Depends on: nothing (optional rows from Preview Active and Node Layout, see Files)
 
 ## What
 Alt+Space anywhere opens Blender's F3 menu search (wide, the menu path in gray before each row,
