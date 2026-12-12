@@ -72,7 +72,7 @@ points to them. Whoever adds a feature adds its row here and its doc in the same
 | Graph Easing | `hr_graph_easing` | `source/blender/editors/include/UI_interface_c.hh`, `editors/interface/interface_handlers.cc`, `editors/interface/interface_widgets.cc`, `editors/interface/CMakeLists.txt`, `makesrna/intern/rna_ui_api.cc` (logic in own files `editors/interface/interface_hr_easing.hh`, `interface_hr_easing_handler.inc`, `templates/interface_template_hr_easing.cc`) |
 | Workspace View Sync | `hr_view_sync` | none |
 | Paint Layers | `hr_paint_layers` | `source/blender/makesdna/DNA_space_enums.h`, `makesrna/intern/rna_space.cc`, `editors/CMakeLists.txt`, `editors/space_api/CMakeLists.txt`, `editors/space_api/spacetypes.cc`, `editors/interface/resources.cc` (editor shell in own folder `editors/space_hr_layers/`; downloads Ucupaint, see its doc) |
-| Contextual Search | `hr_contextual_search` | `source/blender/editors/interface/interface.cc` (operator enum search: context rows, Ctrl/Shift to the operator) |
+| Contextual Search | `hr_contextual_search` | `source/blender/editors/interface/templates/interface_template_search_menu.cc` (F3 menu search: 7 hooks into the new `interface_template_search_menu_hr.hh` beside it) |
 
 To list every upstream edit: `git grep -n -E "(/\* fork|# fork:)" -- source intern scripts/startup/bl_*`.
 

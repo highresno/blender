@@ -2,12 +2,15 @@
 # fork: hr_contextual_search. Stars and quiet ranking, per context. One JSON file per channel:
 # <config>/hr_contextual_search.json
 #
-# {"v": 2,
-#  "uses": {"<context key>": {"<item id>": [score, unix time]}},
-#  "stars": {"<context key>": ["<item id>", ...]}}
+# {"v": 3,
+#  "uses": {"<context key>": {"<item key>": [score, unix time]}},
+#  "stars": {"<context key>": ["<item key>", ...]}}
 #
+# Item keys are operator calls as the F3 search knows them ("object.modifier_add(type='BEVEL')")
+# or "prop:<Struct>.<property>[=<enum item>]" (see interface_template_search_menu_hr.hh).
 # Score: every use adds 1, and the score halves every HALF_LIFE seconds (like Firefox frecency).
-# It only orders typed matches that are equally good; nothing is listed from it.
+# The most used come first in the empty search; the score also orders equally good typed matches.
+# Files from v2 (other keys) are dropped.
 
 import json
 import os
@@ -26,7 +29,7 @@ def _path():
 
 
 def _empty():
-    return {"v": 2, "uses": {}, "stars": {}}
+    return {"v": 3, "uses": {}, "stars": {}}
 
 
 def data():
@@ -36,7 +39,7 @@ def data():
         try:
             with open(_path(), encoding="utf-8") as f:
                 loaded = json.load(f)
-            if isinstance(loaded, dict):
+            if isinstance(loaded, dict) and loaded.get("v") == 3:
                 for key, value in _empty().items():
                     if isinstance(loaded.get(key), type(value)):
                         _data[key] = loaded[key]
@@ -81,6 +84,12 @@ def bump(key, item_id):
 def score(key, item_id):
     entry = data()["uses"].get(key, {}).get(item_id)
     return _decayed(entry, time.time()) if entry else 0.0
+
+
+def used(key):
+    """{item key: score} for a context."""
+    now = time.time()
+    return {i: _decayed(e, now) for i, e in data()["uses"].get(key, {}).items()}
 
 
 def stars(key):

@@ -117,7 +117,11 @@ struct MenuSearch_Item {
   MenuSearch_Context *wm_context = nullptr;
 };
 
+struct HrSearch; /* fork: hr_contextual_search */
+
 struct MenuSearch_Data {
+  /** Contextual Search (Alt+Space) state, null for a plain search. fork: hr_contextual_search */
+  HrSearch *hr = nullptr;
   /** MenuSearch_Item */
   Vector<std::reference_wrapper<MenuSearch_Item>> items;
   /** Use for all small allocations. */
@@ -404,6 +408,10 @@ static void menu_items_from_all_operators(bContext *C, MenuSearch_Data *data)
   data->items.extend(operator_items);
 }
 
+}  // namespace blender::ui
+#include "interface_template_search_menu_hr.hh" /* fork: hr_contextual_search */
+namespace blender::ui {
+
 /**
  * Create #MenuSearch_Data by inspecting the current context, this uses two methods:
  *
@@ -432,6 +440,7 @@ static MenuSearch_Data *menu_items_from_ui_create(bContext *C,
   /* Convert into non-ui structure. */
   MenuSearch_Data *data = MEM_new<MenuSearch_Data>(__func__);
   ResourceScope &scope = data->scope;
+  data->hr = hr_search_begin(C, scope, single_menu_idname); /* fork: hr_contextual_search */
 
   fmt::memory_buffer str_buf;
 
@@ -648,6 +657,9 @@ static MenuSearch_Data *menu_items_from_ui_create(bContext *C,
           SPACE_MENU_NOP(SPACE_SPREADSHEET);
           SPACE_MENU_NOP(SPACE_PROJECT);
         }
+      }
+      if (data->hr && space_type_ui_index == -1) { /* fork: hr_contextual_search */
+        hr_search_push_menus(*data->hr, scope, menu_tagged, menu_stack);
       }
       for (int i = 0; i < idname_array_len; i++) {
         MenuType *mt = WM_menutype_find(idname_array[i], false);
@@ -906,6 +918,9 @@ static MenuSearch_Data *menu_items_from_ui_create(bContext *C,
   /* Finally sort menu items.
    *
    * NOTE: we might want to keep the in-menu order, for now sort all. */
+  if (data->hr) { /* fork: hr_contextual_search */
+    hr_search_prepare(C, data);
+  }
   std::ranges::sort(data->items, menu_item_sort_by_drawstr_full);
 
   if (include_all_areas) {
@@ -940,10 +955,14 @@ static void menu_search_arg_free_fn(void *data_v)
   MEM_delete(static_cast<MenuSearch_Data *>(data_v));
 }
 
-static void menu_search_exec_fn(bContext *C, void * /*arg1*/, void *arg2)
+static void menu_search_exec_fn(bContext *C, void *arg1, void *arg2)
 {
   MenuSearch_Item *item = static_cast<MenuSearch_Item *>(arg2);
   if (item == nullptr) {
+    return;
+  }
+  /* fork: hr_contextual_search. Ctrl only toggles the star. */
+  if (hr_search_exec(C, static_cast<MenuSearch_Data *>(arg1), item)) {
     return;
   }
   if (item->state & BUT_DISABLED) {
@@ -1006,6 +1025,9 @@ static void menu_search_update_fn(const bContext * /*C*/,
                                   const bool /*is_first*/)
 {
   MenuSearch_Data *data = static_cast<MenuSearch_Data *>(arg);
+  if (hr_search_update(data, str, items)) { /* fork: hr_contextual_search */
+    return;
+  }
 
   string_search::StringSearch<MenuSearch_Item> search;
 

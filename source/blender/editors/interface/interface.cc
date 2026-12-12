@@ -6444,32 +6444,11 @@ static void operator_enum_search_update_fn(
 
     string_search::StringSearch<const EnumPropertyItem> search;
 
-    /* fork: hr_contextual_search. Identifiers from Python: "@..." = starred rows, the only ones an
-     * empty field shows (in Python's order), ranked first when typing; "@-..." = shown only when
-     * empty; "<number>_..." = weight that ranks equally good matches. */
-    const bool hr_context = STREQ(ot->idname, "WM_OT_hr_contextual_search");
-    Vector<const EnumPropertyItem *> hr_empty_items;
-
     for (const EnumPropertyItem *item = all_items; item->identifier; item++) {
-      if (hr_context) {
-        const bool hr_star = item->identifier[0] == '@';
-        if (str[0] == '\0') {
-          if (hr_star) {
-            hr_empty_items.append(item);
-          }
-          continue;
-        }
-        if (!(hr_star && item->identifier[1] == '-')) {
-          search.add(item->name, item, hr_star ? 1000000 : atoi(item->identifier));
-        }
-        continue;
-      }
       search.add(item->name, item);
     }
 
-    const Vector<const EnumPropertyItem *> filtered_items = (hr_context && str[0] == '\0') ?
-                                                                hr_empty_items :
-                                                                search.query(str);
+    const Vector<const EnumPropertyItem *> filtered_items = search.query(str);
     for (const EnumPropertyItem *item : filtered_items) {
       /* NOTE: need to give the index rather than the
        * identifier because the enum can be freed */
@@ -6484,7 +6463,7 @@ static void operator_enum_search_update_fn(
   }
 }
 
-static void operator_enum_search_exec_fn(bContext *C, void *but, void *arg2)
+static void operator_enum_search_exec_fn(bContext * /*C*/, void *but, void *arg2)
 {
   wmOperatorType *ot = (static_cast<Button *>(but))->optype;
   /* Will create it if needed! */
@@ -6493,13 +6472,6 @@ static void operator_enum_search_exec_fn(bContext *C, void *but, void *arg2)
   if (ot) {
     if (ot->prop) {
       RNA_property_enum_set(opptr, ot->prop, POINTER_AS_INT(arg2));
-      /* fork: hr_contextual_search. Tell the operator whether Ctrl (1) and Shift (2) were held. */
-      if (PropertyRNA *hr_mod = RNA_struct_find_property(opptr, "hr_modifier")) {
-        const wmWindow *win = CTX_wm_window(C);
-        const int mod = (win && win->runtime->eventstate) ? win->runtime->eventstate->modifier : 0;
-        RNA_property_int_set(
-            opptr, hr_mod, ((mod & KM_CTRL) ? 1 : 0) | ((mod & KM_SHIFT) ? 2 : 0));
-      }
       /* We do not call op from here, will be called by button code.
        * apply_but_funcs_after() (in `interface_handlers.cc`)
        * called this func before checking operators,

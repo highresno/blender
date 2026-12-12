@@ -43,8 +43,8 @@ FEATURES = (
             "Layers editor (Editor Type menu): the active material's paint layers like Photoshop, "
             "on top of Ucupaint (downloaded once, pinned version)."),
     Feature("hr_contextual_search", "Contextual Search", True, "hr_contextual_search",
-            "Alt+Space: smart search for what is under the mouse; Ctrl+click stars a row for "
-            "that selection."),
+            "Alt+Space: F3 search with what fits the selection under the mouse first; "
+            "Ctrl+click stars a row there."),
 )
 
 BY_ID = {f.id: f for f in FEATURES}
