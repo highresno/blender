@@ -310,6 +310,40 @@ def find_built_bin(build):
     return None
 
 
+def prune_stale_scripts(src, built, log=None):
+    """Delete our Python files in the build that are gone from the source.
+
+    The build's install step copies scripts/ into bin/<version>/scripts but never deletes, so a
+    removed feature (scripts/startup/hr_<name>/) or a deleted module would keep loading. Only
+    files in scripts/startup/hr_* are touched; __pycache__ goes with its folder."""
+    src_startup = os.path.join(src, "scripts", "startup")
+    for name in os.listdir(built):
+        startup = os.path.join(built, name, "scripts", "startup")
+        if not re.fullmatch(r"\d+\.\d+", name) or not os.path.isdir(startup):
+            continue
+        for pkg in os.listdir(startup):
+            path = os.path.join(startup, pkg)
+            if not pkg.startswith("hr_") or not os.path.isdir(path):
+                continue
+            if not os.path.isdir(os.path.join(src_startup, pkg)):
+                shutil.rmtree(path, ignore_errors=True)
+                if log:
+                    log("removed stale " + path)
+                continue
+            for dirpath, dirs, files in os.walk(path):
+                rel = os.path.relpath(dirpath, startup)
+                if "__pycache__" in rel.split(os.sep):
+                    continue
+                for f in files:
+                    if not os.path.exists(os.path.join(src_startup, rel, f)):
+                        try:
+                            os.remove(os.path.join(dirpath, f))
+                            if log:
+                                log("removed stale " + os.path.join(dirpath, f))
+                        except OSError:
+                            pass
+
+
 _NINJA_RE = re.compile(r"^\[(\d+)/(\d+)\]")
 
 
@@ -449,6 +483,8 @@ class Job:
             built = find_built_bin(build)
             if not built:
                 raise BuildFailed("The build finished but blender.exe was not found in " + build, log_path)
+
+            prune_stale_scripts(src, built, lambda t: log_fh.write(t + "\n"))
 
             # 3. Running quick tests: start the new build once in the background, with its own
             # empty settings, so it never touches Magnus's data.

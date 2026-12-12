@@ -78,6 +78,9 @@ failed), `e16218fc`, `4ae2573c` and `7077b8ce` (failed updates bring Blender bac
   PowerShell one-liner that copies the logs to the clipboard.
 - Failed builds and crashes arrive as GitHub issues in `highresno/blender` (needs `gh` logged in
   on the PC; if no issue arrives, ask for the logs).
+- Removed features and deleted modules: the build's install step copies `scripts/` but never
+  deletes, so before the test start `prune_stale_scripts()` (engine.py) deletes files in
+  `bin\<version>\scripts\startup\hr_*` that are gone from `src` (logged in the build log).
 - An error in the update timer (`tick()`) shows in Brew Features › Updates (Copy Report) and in
   the console once; the timer keeps running (before 2026-12-12 an error stopped all checks until
   the next start).
@@ -108,5 +111,7 @@ Checklist (`python3 scripts/fork/feature.py files hr_update` lists the same):
   `source/blender/windowmanager/intern/wm_window.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
-  scripts/fork/check_features.py`.
+- [ ] Add a row to `docs/features/_removed.md` (`hr_update` in backticks, date, why; name the
+  deleted files `scripts/fork/hr.ps1`, `scripts/fork/setup.ps1`; list the commits without trailer
+  `04aab70a`, `0b861aa4`, `4ae2573c`, `64613f31`, `7077b8ce`, `7bb45b54`, `a41d80e1`, `dbc83729`,
+  `e16218fc`, `e9bc6e25`), commit, then run `python3 scripts/fork/check_features.py`.
