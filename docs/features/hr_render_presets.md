@@ -85,6 +85,13 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
     file.
   - Render Each Camera relies on `render_complete` / `render_cancel`; if a render fails without
     them, the queue waits (Esc stops it).
+  - `sync.busy["render"]` is set by `render_init` and cleared by `render_complete` /
+    `render_cancel`. If a render ends without either, cameras stop syncing until restart (or Esc
+    in a Render Each Camera queue).
+  - The camera is remembered by object name (`applied_cam`): renaming the ruling camera applies
+    it again (temporary "Name\*" edits are dropped).
+  - Switching the feature off (or removing it) while a camera rules leaves the camera's values on
+    the scene; the scene's own values stay only in `baseline`.
 - Switch off: the upstream hook panel stays but is hidden (nothing appended). Saved camera and
   scene data stay in the file; the scene keeps whatever values were last set.
 
@@ -99,12 +106,23 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
   icon)` are used.
 
 ## Remove
-1. Delete `scripts/startup/hr_render_presets/`.
-2. In `scripts/startup/bl_ui/properties_output.py` remove `RENDER_PT_hr_output_top` (class and
-   its line in `classes`).
-3. Remove its rows in `hr_features/registry.py`, `UPSTREAM.md`, `GLOSSARY.md`, and this doc.
-4. Saved files keep `Scene.hr_render_presets` / `Camera.hr_render` as unused system properties
-   (harmless); the library folder `BlenderBrew\presets\render` can be deleted by hand.
+1. Delete the whole folder `scripts/startup/hr_render_presets/`, including `__pycache__/` (a
+   leftover folder makes the check fail: "not in registry.py").
+2. In `scripts/startup/bl_ui/properties_output.py` remove `RENDER_PT_hr_output_top` (the class,
+   its comment line and the two blank lines after it, and its line in `classes`). The file is then
+   byte-for-byte upstream's again.
+3. Remove its row in `hr_features/registry.py` (3 lines), its row in `UPSTREAM.md`, and its 7 rows
+   in `GLOSSARY.md` (Render Presets, Render Preset, Preset library, Scene Settings, Camera Render
+   panel, Ruling camera, Render Each Camera: `git grep -n hr_render GLOSSARY.md`), and this doc.
+4. Add a row to `docs/features/_removed.md` with the id in backticks (`` `hr_render_presets` ``):
+   the check only accepts old `Feature: hr_render_presets` trailers when it finds it that way.
+5. Commit (with `Feature: hr_render_presets`) before running the check: it compares the
+   committed `properties_output.py` with upstream's.
+6. Nothing else uses it. Saved files keep `Scene.hr_render_presets` / `Camera.hr_render` as unused
+   system properties (harmless), and each scene keeps the values its ruling camera last set. The
+   library folder `BlenderBrew\presets\render` can be deleted by hand.
+   Tried 2026-12-12 on a scratch branch: steps above leave no `fork: hr_render_presets` and the
+   check passes.
 
 Checklist (`python3 scripts/fork/feature.py files hr_render_presets` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_render_presets/`, `docs/features/hr_render_presets.md`.
