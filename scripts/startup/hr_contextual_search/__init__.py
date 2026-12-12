@@ -213,7 +213,8 @@ class WM_OT_hr_contextual_search_forget(Operator):
 
 
 # ---------------------------------------------------------------------------------------------
-# Learning from everything else: window_manager.operators (Blender keeps the last 32 registered).
+# Learning from everything else: window_manager.operators (Blender keeps the last 32 registered),
+# only where the editor it ran in is certain (_context_key_for).
 
 def _key_of(op):
     module, _, name = op.bl_idname.partition("_OT_")
@@ -233,18 +234,32 @@ def _key_of(op):
     return call + ("(" + ", ".join(args) + ")" if args else "")
 
 
+# Operator module -> the only editor it runs in. Modules used from several editors (OBJECT from
+# the 3D View, Properties and Outliner; UV, IMAGE, WM ...) are not here: those are learned only
+# when picked in the search, where the context is known.
+LEARN_EDITORS = {
+    "NODE": 'NODE_EDITOR', "OUTLINER": 'OUTLINER',
+    "MESH": 'VIEW_3D', "CURVE": 'VIEW_3D', "CURVES": 'VIEW_3D', "ARMATURE": 'VIEW_3D',
+    "POSE": 'VIEW_3D', "LATTICE": 'VIEW_3D', "MBALL": 'VIEW_3D', "FONT": 'VIEW_3D',
+    "PARTICLE": 'VIEW_3D', "SCULPT": 'VIEW_3D', "GREASE_PENCIL": 'VIEW_3D',
+    "GRAPH": 'GRAPH_EDITOR', "ACTION": 'DOPESHEET_EDITOR', "NLA": 'NLA_EDITOR',
+    "SEQUENCER": 'SEQUENCE_EDITOR', "CLIP": 'CLIP_EDITOR',
+}
+
+
 def _context_key_for(module):
-    context = bpy.context
-    window = context.window or (context.window_manager.windows[0]
-                                if context.window_manager.windows else None)
-    if window is None:
+    """The context an operator ran in, or None when it cannot be known for sure: its module
+    belongs to one editor type and exactly one area of that type is open (all windows)."""
+    editor = LEARN_EDITORS.get(module)
+    if editor is None:
         return None
-    editor = {"NODE": 'NODE_EDITOR', "OUTLINER": 'OUTLINER'}.get(module, 'VIEW_3D')
-    for area in window.screen.areas:
-        if area.type == editor:
-            with context.temp_override(window=window, area=area, region=_window_region(area)):
-                return contexts.detect(bpy.context)[0]
-    return None
+    found = [(window, area) for window in bpy.context.window_manager.windows
+             if window.screen for area in window.screen.areas if area.type == editor]
+    if len(found) != 1:
+        return None
+    window, area = found[0]
+    with bpy.context.temp_override(window=window, area=area, region=_window_region(area)):
+        return contexts.detect(bpy.context)[0]
 
 
 def _learn_tick():

@@ -33,8 +33,11 @@ is unchanged.
   that are not registered (feature off) are left out.
 - **Learning**: rows chosen in the search count for their exact context
   (`wm.hr_contextual_search_pick`); a timer (1 s) also counts new entries in
-  `window_manager.operators` (with set enum options) for the first 3D View, Node Editor or
-  Outliner in the window. Scores halve every 14 days.
+  `window_manager.operators` (with set enum options), but only where the editor they ran in is
+  certain: the operator's module belongs to one editor type (`LEARN_EDITORS`: node, outliner,
+  edit-mode modules, graph, dope sheet, NLA, sequencer, clip) and exactly one area of that type
+  is open. Everything else (e.g. `object.*`, used from the 3D View, Properties and Outliner) is
+  learned only when picked in the search. Scores halve every 14 days.
 - Brew Features row: counts and *Forget Learning* (stars stay).
 
 ## Why
@@ -92,8 +95,10 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
 - In the Text Editor and Python Console, Alt+Space passes through (F3's own space-bar rule).
 - Building keys calls `WM_operator_pystring_ex` for every row once per open (a few thousand rows;
   expected well under 50 ms).
-- Weak spots: the timer sees only operators Blender registers, and guesses the context from the
-  first 3D View / Node Editor / Outliner in the window. It skips transform, view and select
+- Weak spots: the timer sees only operators Blender registers, and learns nothing when two
+  areas of the editor are open (two node editors, two 3D Views) or the module is shared
+  (`object.*`); then only search picks teach it. Edit-mode modules used from Properties (e.g.
+  `mesh.uv_texture_add`) are filed under the 3D View. It skips transform, view and select
   operators. Context menus over the top bar (all areas mode) are not added.
 - Switch off: the key, operators and timer are gone. The C++ part stays compiled in but only acts
   when the ID property is set, which only this feature's Python does, so F3 is plain.
