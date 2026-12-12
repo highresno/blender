@@ -14,6 +14,10 @@ AI is forced to document and place things correctly. He was grilled on it on 202
 - A feature's preference-type settings move into its row (`draw_settings`); features may not add
   Preferences panels. Controls used while working (Overlays, menus, keys, the update button) stay
   where they are used.
+- Settings of a tool used while working in an editor stay next to the tool in that editor
+  (Magnus 2026-12-11, confirmed 2026-12-12): Node Layout and Node Snapping in the node editor's
+  sidebar › Tool, Graph Easing in the Graph Editor's sidebar › Easing. The Brew Features row is
+  for the switch, state and settings that are not tied to one tool.
 - Off is fully off: the Python is unregistered, and C++ parts are written to do nothing without
   it (no C++ checks of the switch).
 - Updates and Brew Features stay always on (0002).
