@@ -203,7 +203,12 @@ class WM_OT_hr_contextual_search_forget(Operator):
         return context.window_manager.invoke_confirm(self, event)
 
     def execute(self, _context):
-        usage.forget_learning()
+        try:
+            usage.forget_learning()
+        except Exception:
+            hr_features.report_error(FEATURE)
+            self.report({'ERROR'}, "Could not save, see Brew Features")
+            return {'CANCELLED'}
         return {'FINISHED'}
 
 

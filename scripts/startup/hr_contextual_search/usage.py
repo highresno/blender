@@ -40,12 +40,35 @@ def data():
             with open(_path(), encoding="utf-8") as f:
                 loaded = json.load(f)
             if isinstance(loaded, dict) and loaded.get("v") == 3:
-                for key, value in _empty().items():
-                    if isinstance(loaded.get(key), type(value)):
-                        _data[key] = loaded[key]
+                _data["uses"] = _valid_uses(loaded.get("uses"))
+                _data["stars"] = _valid_stars(loaded.get("stars"))
         except (OSError, ValueError):
             pass
     return _data
+
+
+def _valid_uses(uses):
+    """Keep only well-formed entries, so a hand-edited or broken file cannot stop the search."""
+    result = {}
+    for key, items in (uses.items() if isinstance(uses, dict) else ()):
+        if not isinstance(items, dict):
+            continue
+        good = {i: [float(e[0]), float(e[1])] for i, e in items.items()
+                if isinstance(e, list) and len(e) == 2
+                and all(isinstance(x, (int, float)) for x in e)}
+        if good:
+            result[key] = good
+    return result
+
+
+def _valid_stars(stars):
+    result = {}
+    for key, items in (stars.items() if isinstance(stars, dict) else ()):
+        if isinstance(items, list):
+            good = [i for i in items if isinstance(i, str)][-MAX_STARS:]
+            if good:
+                result[key] = good
+    return result
 
 
 def save(force=False):

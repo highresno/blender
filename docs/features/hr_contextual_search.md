@@ -86,6 +86,8 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   arguments do not all appear on the menu row (compare with the tooltip's Python line).
 - Ctrl+click runs the row instead of starring: Ctrl was released before the click was applied,
   or the search box handles Ctrl+Enter itself (not checked on screen yet).
+- A broken or hand-edited `hr_contextual_search.json`: bad entries are dropped when it is read
+  (stars and scores that are well-formed stay), so the search still opens.
 - If ★ shows as a box, the UI font lacks the glyph (change it in the `.hh`).
 - In the Text Editor and Python Console, Alt+Space passes through (F3's own space-bar rule).
 - Building keys calls `WM_operator_pystring_ex` for every row once per open (a few thousand rows;
