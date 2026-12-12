@@ -476,6 +476,17 @@ def on_startup():
 # Timer
 
 def tick():
+    # A timer that raises is dropped by Blender for good, so the button would stop checking for
+    # updates until the next start. Keep it alive and show the error in Brew Features.
+    try:
+        return _tick()
+    except Exception:
+        import hr_features
+        hr_features.report_error("hr_update")
+        return TICK
+
+
+def _tick():
     if not S.health_written:
         on_startup()
         S.next_check = 0.0

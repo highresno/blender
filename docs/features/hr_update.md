@@ -78,6 +78,9 @@ failed), `e16218fc`, `4ae2573c` and `7077b8ce` (failed updates bring Blender bac
   PowerShell one-liner that copies the logs to the clipboard.
 - Failed builds and crashes arrive as GitHub issues in `highresno/blender` (needs `gh` logged in
   on the PC; if no issue arrives, ask for the logs).
+- An error in the update timer (`tick()`) shows in Brew Features › Updates (Copy Report) and in
+  the console once; the timer keeps running (before 2026-12-12 an error stopped all checks until
+  the next start).
 - Popover not refreshing while open: `refresh_popover()` in `__init__.py` needs a build with
   `Screen.hr_tag_refresh_popup` (older builds skip it silently, so hovering is needed again).
   Switch off: nothing; without the Python caller the C++ function is never called.
