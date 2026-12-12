@@ -44,7 +44,9 @@ is unchanged.
   label and icon from `suggestions.py`, run by `wm.hr_contextual_search_run`. Rows of operators
   that are not registered (feature off) are left out.
 - **Learning**: rows chosen in the search count for their exact context
-  (`wm.hr_contextual_search_pick`); a timer (1 s) also counts new entries in
+  (`wm.hr_contextual_search_pick`), an operator with `REGISTER` only once it shows up in
+  `window_manager.operators` within 2 minutes (it finished; a cancelled one is not a use),
+  others at once; a timer (1 s) also counts new entries in
   `window_manager.operators` (keeping only one set enum option, the first of `type`, `action`,
   `mode`, `target`: `LEARN_ARGS`, so the key matches menu rows), but only where the editor they
   ran in is certain: the operator's module belongs to one editor type (`LEARN_EDITORS`: node,
@@ -118,7 +120,10 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   or the search box handles Ctrl+Enter itself (not checked on screen yet).
 - A broken or hand-edited `hr_contextual_search.json`: bad entries are dropped when it is read
   (stars and scores that are well-formed stay), so the search still opens.
-- In the Text Editor and Python Console, Alt+Space passes through (F3's own space-bar rule).
+- In the Text Editor, Python Console and text edit mode Alt+Space does nothing: F3's own
+  space-bar rule lets the key through (`wm_search_menu_invoke`), and the operator then returns
+  PASS_THROUGH so the key is not eaten. Using it there would need a C++ edit in
+  `wm_operators.cc`; not done.
 - Building keys calls `WM_operator_pystring_ex` for every row once per open (a few thousand rows;
   expected well under 50 ms).
 - Weak spots: the timer sees only operators Blender registers, and learns nothing when two

@@ -47,7 +47,10 @@ LEARN_ARGS = ("type", "action", "mode", "target")
 _state = {"key": "", "refs": {}}
 _seen_ops = None    # (pointer, bl_idname) of window_manager.operators already counted
 _before = {}        # operator module -> context key at the previous tick (before it ran)
-_ran_by_us = []     # (bl_idname, time) of operators the search ran itself (counted by pick)
+# Picks that wait until their operator shows up in window_manager.operators (it finished):
+# [bl_idname, context key, item key, time]. Counted then, dropped after PICK_WAIT seconds.
+_pending = []
+PICK_WAIT = 120.0
 addon_keymaps = []
 
 
@@ -111,6 +114,14 @@ def _bl_idname(item_key):
     return "{}_OT_{}".format(module.upper(), name) if name else ""
 
 
+def _bl_options(item_key):
+    module, _, name = item_key.partition("(")[0].partition(".")
+    try:
+        return getattr(getattr(bpy.ops, module), name).bl_options
+    except (AttributeError, KeyError, RuntimeError):
+        return set()
+
+
 def _reopen():
     refs = _state["refs"]
     try:
@@ -140,12 +151,14 @@ class WM_OT_hr_contextual_search(Operator):
             hr_features.report_error(FEATURE)
             return {'CANCELLED'}
         try:
-            bpy.ops.wm.search_menu('INVOKE_DEFAULT')
+            result = bpy.ops.wm.search_menu('INVOKE_DEFAULT')
         finally:
             # Read and removed by the search itself; never leave it for a plain F3.
             if SPEC_PROP in wm:
                 del wm[SPEC_PROP]
-        return {'FINISHED'}
+        # F3 lets the space bar through in the Text Editor, Python Console and text edit mode;
+        # so does Alt+Space, instead of eating the key.
+        return {'PASS_THROUGH'} if 'PASS_THROUGH' in result else {'FINISHED'}
 
 
 class WM_OT_hr_contextual_search_pick(Operator):
@@ -173,10 +186,12 @@ class WM_OT_hr_contextual_search_pick(Operator):
                 bpy.app.timers.register(_reopen, first_interval=0.05)
                 usage.save()
             else:
-                usage.bump(context_key, self.key)
                 idname = _bl_idname(self.key)
-                if idname:
-                    _ran_by_us.append((idname, time.time()))
+                if idname and 'REGISTER' in _bl_options(self.key):
+                    # Counted when it has finished (a cancelled operator is not a use).
+                    _pending.append((idname, context_key, self.key, time.time()))
+                else:
+                    usage.bump(context_key, self.key)
         except Exception:
             hr_features.report_error(FEATURE)
             return {'CANCELLED'}
@@ -325,11 +340,13 @@ def _learn_tick():
         new = [op for ident, op in current.items() if ident not in _seen_ops]
         _seen_ops = set(current)
         now = time.time()
-        _ran_by_us[:] = [(i, t) for i, t in _ran_by_us if now - t < 5.0]
+        _pending[:] = [p for p in _pending if now - p[3] < PICK_WAIT]
         for op in new:
-            mine = next((r for r in _ran_by_us if r[0] == op.bl_idname), None)
+            mine = next((p for p in _pending if p[0] == op.bl_idname), None)
             if mine is not None:
-                _ran_by_us.remove(mine)
+                # Picked in the search: the use counts for the context it was picked in.
+                _pending.remove(mine)
+                usage.bump(mine[1], mine[2])
                 continue
             item = _key_of(op)
             if item is None:
