@@ -81,7 +81,9 @@ class _ToggleKeepingLinks:
                 _restore(tree_ref, keys)
                 if area:
                     area.tag_redraw()
-            except Exception:  # The tree can be gone (file loaded, undo).
+            except ReferenceError:
+                pass  # The tree is gone (file loaded, undo): nothing to fix.
+            except Exception:
                 import hr_features
                 hr_features.report_error("hr_node_straighten")
             return None

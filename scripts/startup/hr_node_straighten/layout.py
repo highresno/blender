@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# fork: hr_node_straighten. Straighten Links layout, without bpy so it can be tested on its own.
+# fork: hr_node_straighten. Clean Up layout, without bpy so it can be tested on its own.
 # See docs/features/hr_node_straighten.md.
 #
 # Units are node-editor pixels (tree units * UI scale), y up, so a node spans [top - height, top].
