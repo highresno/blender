@@ -8,6 +8,24 @@
 #   Other modes: <editor>/<mode>/<active object type or NONE>/<0|1|2+ selected objects>
 
 
+COUNTS = ("0", "1", "2+")
+PARENT_WEIGHT = 0.5     # use learned one level up counts half (usage.used)
+
+
+def without_count(key):
+    """The key without its last part when that is a selection count ("VIEW_3D/OBJECT/MESH/1" ->
+    "VIEW_3D/OBJECT/MESH")."""
+    head, _, last = key.rpartition("/")
+    return head if head and last in COUNTS else key
+
+
+def levels(key):
+    """The key and its parents down to two parts, most precise first:
+    NODE_EDITOR/ShaderNodeTree/ShaderNodeMath/1, .../ShaderNodeMath, NODE_EDITOR/ShaderNodeTree."""
+    parts = key.split("/")
+    return ["/".join(parts[:n]) for n in range(len(parts), min(2, len(parts)) - 1, -1)]
+
+
 def _bucket(count):
     return "0" if count == 0 else ("1" if count == 1 else "2+")
 

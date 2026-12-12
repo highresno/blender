@@ -31,15 +31,21 @@ MIN_LEARNED = 1.5   # score a row needs to be shown as most used (about two rece
 
 # Learning skips these: clicks, views and drags that say nothing about what Magnus wants next.
 LEARN_SKIP_MODULES = {"transform", "screen", "ed", "view2d", "ui", "view3d", "anim"}
-LEARN_SKIP_NAMES = {"select", "select_all", "select_box", "select_circle", "select_lasso",
-                    "select_mode", "link", "translate_attach", "add_node", "item_activate",
-                    "item_openclose", "item_drag_drop"}
+LEARN_SKIP_NAMES = {"link", "translate_attach", "add_node", "item_activate", "item_openclose",
+                    "item_drag_drop", "hide", "reveal"}
+
+
+def _skip_learning(name):
+    """Selecting, picking and hiding say nothing about what Magnus wants to do next."""
+    return name in LEARN_SKIP_NAMES or "select" in name or name.endswith("_pick")
+
 
 # Options kept in keys learned by the timer: the ones menus use to tell rows of one operator apart.
 LEARN_ARGS = ("type", "action", "mode", "target")
 
 _state = {"key": "", "refs": {}}
-_seen_ops = None    # pointers of window_manager.operators already counted
+_seen_ops = None    # (pointer, bl_idname) of window_manager.operators already counted
+_before = {}        # operator module -> context key at the previous tick (before it ran)
 _ran_by_us = []     # (bl_idname, time) of operators the search ran itself (counted by pick)
 addon_keymaps = []
 
@@ -237,21 +243,21 @@ class WM_OT_hr_contextual_search_unstar(Operator):
 
 # ---------------------------------------------------------------------------------------------
 # Learning from everything else: window_manager.operators (Blender keeps the last 32 registered),
-# only where the editor it ran in is certain (_context_key_for).
+# only where the editor it ran in is certain (_context_keys).
 
 def _key_of(op):
     module, _, name = op.bl_idname.partition("_OT_")
-    if not name or module.lower() in LEARN_SKIP_MODULES or name in LEARN_SKIP_NAMES:
+    if not name or module.lower() in LEARN_SKIP_MODULES or _skip_learning(name.lower()):
         return None
     # Only the option that tells menu rows apart (Add Modifier > Bevel). Other options are often
     # set by the operator itself, and a key with an option no menu row has is never shown.
     args = []
     try:
-        for name in LEARN_ARGS:
-            prop = op.properties.bl_rna.properties.get(name)
+        for arg in LEARN_ARGS:
+            prop = op.properties.bl_rna.properties.get(arg)
             if (prop is not None and prop.type == 'ENUM' and not prop.is_enum_flag
-                    and op.properties.is_property_set(name)):
-                args.append("{}={!r}".format(name, getattr(op.properties, name)))
+                    and op.properties.is_property_set(arg)):
+                args.append("{}={!r}".format(arg, getattr(op.properties, arg)))
                 break
     except Exception:
         args = []
@@ -272,30 +278,41 @@ LEARN_EDITORS = {
 }
 
 
-def _context_key_for(module):
-    """The context an operator ran in, or None when it cannot be known for sure: its module
-    belongs to one editor type and exactly one area of that type is open (all windows)."""
-    editor = LEARN_EDITORS.get(module)
-    if editor is None:
-        return None
-    found = [(window, area) for window in bpy.context.window_manager.windows
-             if window.screen for area in window.screen.areas if area.type == editor]
-    if len(found) != 1:
-        return None
-    window, area = found[0]
-    with bpy.context.temp_override(window=window, area=area, region=_window_region(area)):
-        return contexts.detect(bpy.context)[0]
+def _context_keys():
+    """{operator module: context key} for every module whose editor is certain right now: the
+    editor type has exactly one area open (all windows). The timer keeps the keys of the previous
+    tick, so an operator is filed under the context from before it ran (Delete still counts for
+    "faces selected", Join for "2+ objects")."""
+    areas = {}
+    for window in bpy.context.window_manager.windows:
+        if window.screen:
+            for area in window.screen.areas:
+                areas.setdefault(area.type, []).append((window, area))
+    keys = {}
+    by_editor = {}
+    for module, editor in LEARN_EDITORS.items():
+        found = areas.get(editor, ())
+        if len(found) != 1:
+            continue
+        if editor not in by_editor:
+            window, area = found[0]
+            with bpy.context.temp_override(window=window, area=area, region=_window_region(area)):
+                by_editor[editor] = contexts.detect(bpy.context)[0]
+        keys[module] = by_editor[editor]
+    return keys
 
 
 def _learn_tick():
-    global _seen_ops
+    global _seen_ops, _before
     try:
         ops = list(bpy.context.window_manager.operators)
-        current = {op.as_pointer(): op for op in ops}
+        current = {(op.as_pointer(), op.bl_idname): op for op in ops}
+        before = _before
+        _before = _context_keys()
         if _seen_ops is None:
             _seen_ops = set(current)
             return 1.0
-        new = [op for pointer, op in current.items() if pointer not in _seen_ops]
+        new = [op for ident, op in current.items() if ident not in _seen_ops]
         _seen_ops = set(current)
         now = time.time()
         _ran_by_us[:] = [(i, t) for i, t in _ran_by_us if now - t < 5.0]
@@ -307,9 +324,12 @@ def _learn_tick():
             item = _key_of(op)
             if item is None:
                 continue
-            context_key = _context_key_for(op.bl_idname.partition("_OT_")[0])
+            module = op.bl_idname.partition("_OT_")[0]
+            context_key = before.get(module) or _before.get(module)
             if context_key:
-                usage.bump(context_key, item)
+                # Without the selection count: it may have changed between the previous tick and
+                # the operator. Lookups add this level in (usage.used).
+                usage.bump(contexts.without_count(context_key), item)
         usage.save()
     except Exception:
         hr_features.report_error(FEATURE)
@@ -360,6 +380,7 @@ def _register():
         kmi = km.keymap_items.new(WM_OT_hr_contextual_search.bl_idname, 'SPACE', 'PRESS', alt=True)
         addon_keymaps.append((km, kmi))
     _seen_ops = None
+    _before.clear()
     bpy.app.timers.register(_learn_tick, first_interval=1.0, persistent=True)
 
 

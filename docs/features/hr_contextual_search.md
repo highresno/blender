@@ -34,12 +34,18 @@ is unchanged.
 - **Learning**: rows chosen in the search count for their exact context
   (`wm.hr_contextual_search_pick`); a timer (1 s) also counts new entries in
   `window_manager.operators` (keeping only one set enum option, the first of `type`, `action`,
-  `mode`, `target`: `LEARN_ARGS`, so the key matches menu rows), but only where the editor they ran in is
-  certain: the operator's module belongs to one editor type (`LEARN_EDITORS`: node, outliner,
-  edit-mode modules, graph, dope sheet, NLA, sequencer, clip) and exactly one area of that type
-  is open. Everything else (e.g. `object.*`, used from the 3D View, Properties and Outliner) is
-  learned only when picked in the search. Scores halve every 14 days; a score below 0.01 (one
-  use, about 3 months ago) is dropped when the file is saved.
+  `mode`, `target`: `LEARN_ARGS`, so the key matches menu rows), but only where the editor they
+  ran in is certain: the operator's module belongs to one editor type (`LEARN_EDITORS`: node,
+  outliner, edit-mode modules, graph, dope sheet, NLA, sequencer, clip) and exactly one area of
+  that type is open. The timer files it under that editor's context from the previous tick
+  (before the operator ran), without the selection count (Delete would otherwise count for
+  "0 selected"). Selecting, picking and hide/reveal operators (`_skip_learning`) are not
+  learned. Everything else (e.g. `object.*`, used from the 3D View, Properties and Outliner) is
+  learned only when picked in the search. A context also gets half the score of its parent
+  (`contexts.levels`: Math node with 1 selected < Math node < shader tree), so use is shared.
+  Scores halve every 14 days; a score below 0.01 (one use, about 3 months ago) is dropped when
+  the file is saved. Broken keys from the timer bug of 2026-12-12 (`mesh.target`,
+  `mesh.type(...)`) are dropped when the file is read (`usage._broken_key`).
 - Brew Features row: counts, *Forget Learning* (stars stay) and every star with its context and
   an X (`wm.hr_contextual_search_unstar`), so a star whose row no longer shows can be removed.
 

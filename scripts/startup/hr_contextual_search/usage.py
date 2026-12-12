@@ -11,12 +11,16 @@
 # Score: every use adds 1, and the score halves every HALF_LIFE seconds (like Firefox frecency).
 # The most used come first in the empty search; the score also orders equally good typed matches.
 # Scores below PRUNE_BELOW are dropped on save. Files from v2 (other keys) are dropped.
+# A context also gets half the score of its parent context (contexts.levels), so use is shared
+# between e.g. one and two selected Math nodes.
 
 import json
 import os
 import time
 
 import bpy
+
+from . import contexts
 
 HALF_LIFE = 14 * 24 * 3600
 MAX_STARS = 10
@@ -56,10 +60,20 @@ def _valid_uses(uses):
             continue
         good = {i: [float(e[0]), float(e[1])] for i, e in items.items()
                 if isinstance(e, list) and len(e) == 2
-                and all(isinstance(x, (int, float)) for x in e)}
+                and all(isinstance(x, (int, float)) for x in e) and not _broken_key(i)}
         if good:
             result[key] = good
     return result
+
+
+# Keys like "mesh.target" or "mesh.type(type='FACE')": written by the learning timer from
+# 2026-12-12 06:04 until the fix the same day (the operator name was overwritten by an option
+# name). No operator has these names.
+_BROKEN_NAMES = {"type", "action", "mode", "target"}
+
+
+def _broken_key(item_id):
+    return item_id.partition("(")[0].partition(".")[2] in _BROKEN_NAMES
 
 
 def _valid_stars(stars):
@@ -118,15 +132,16 @@ def bump(key, item_id):
     _touch()
 
 
-def score(key, item_id):
-    entry = data()["uses"].get(key, {}).get(item_id)
-    return _decayed(entry, time.time()) if entry else 0.0
-
-
 def used(key):
-    """{item key: score} for a context."""
+    """{item key: score} for a context, with its parent contexts at a discount."""
     now = time.time()
-    return {i: _decayed(e, now) for i, e in data()["uses"].get(key, {}).items()}
+    result = {}
+    uses = data()["uses"]
+    for depth, level in enumerate(contexts.levels(key)):
+        factor = contexts.PARENT_WEIGHT ** depth
+        for i, e in uses.get(level, {}).items():
+            result[i] = result.get(i, 0.0) + factor * _decayed(e, now)
+    return result
 
 
 def stars(key):
