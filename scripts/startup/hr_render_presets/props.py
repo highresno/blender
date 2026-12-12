@@ -8,11 +8,24 @@
 import json
 
 import bpy
+import hr_features
 from bpy.props import (BoolProperty, CollectionProperty, IntProperty, PointerProperty,
                        StringProperty)
 from bpy.types import PropertyGroup
 
 from . import presets, sync
+
+FEATURE = "hr_render_presets"
+
+
+def _reported(fn):
+    # Errors in these callbacks show in Brew Features (Blender would only print them).
+    def callback(self, context):
+        try:
+            fn(self, context)
+        except Exception:
+            hr_features.report_error(FEATURE)
+    return callback
 
 
 class HR_RenderPresetItem(PropertyGroup):
@@ -30,6 +43,7 @@ class HR_RenderPresetsScene(PropertyGroup):
     cam_ref: StringProperty(description="Settings right after the camera's preset was applied")
 
 
+@_reported
 def _on_use(self, context):
     if sync._guard[0]:
         return
@@ -49,6 +63,7 @@ def _on_use(self, context):
             sync.sync(scene)
 
 
+@_reported
 def _on_rule_change(self, context):
     # Preset, File Format on/off, markers: apply the camera again (drops temporary edits).
     if sync._guard[0]:
@@ -60,6 +75,7 @@ def _on_rule_change(self, context):
         sync.sync(scene, force=True)
 
 
+@_reported
 def _on_value(self, context):
     if sync._guard[0]:
         return

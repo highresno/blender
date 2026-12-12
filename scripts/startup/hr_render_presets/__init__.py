@@ -44,9 +44,25 @@ def _on_load(_dummy):
         hr_features.report_error(FEATURE)
 
 
+_stale = [0]  # Ticks the render flag has been set with no render job running.
+
+
+def _clear_stale_render_flag():
+    # A render that ends without render_complete/render_cancel would leave the flag set and stop
+    # all syncing until restart. Three ticks (1.5 s) without a render job clear it.
+    if sync.busy["render"] and not bpy.app.is_job_running('RENDER'):
+        _stale[0] += 1
+        if _stale[0] >= 3:
+            sync.busy["render"] = False
+            _stale[0] = 0
+    else:
+        _stale[0] = 0
+
+
 def _tick():
     # Catches camera changes the depsgraph handler missed (playback stopped, markers, undo).
     try:
+        _clear_stale_render_flag()
         for scene in {window.scene for window in bpy.context.window_manager.windows}:
             sync.sync(scene)
     except Exception:

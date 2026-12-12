@@ -71,7 +71,8 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
 ## Debug
 - Runs: the Render Preset row at the top of the Render tab; Brew Features row shows the library
   folder.
-- Errors in handlers/timer: Brew Features › Copy Report. Settings a preset has that this Blender
+- Errors in handlers, the timer and the camera panel's update callbacks: Brew Features › Copy
+  Report. Settings a preset has that this Blender
   does not know are printed to the console once per preset ("Render Presets: '<name>' has N
   setting(s) …"); operators also show "Skipped N settings" in the status bar.
 - Scene looks wrong after switching cameras: `Scene.hr_render_presets.applied_cam` names the
@@ -87,8 +88,8 @@ one right without touching the panels. Minimal UI, no help text, Blender's own i
   - Render Each Camera relies on `render_complete` / `render_cancel`; if a render fails without
     them, the queue waits (Esc stops it).
   - `sync.busy["render"]` is set by `render_init` and cleared by `render_complete` /
-    `render_cancel`. If a render ends without either, cameras stop syncing until restart (or Esc
-    in a Render Each Camera queue).
+    `render_cancel`. If a render ends without either, the timer clears it after 1.5 s without a
+    render job (`_clear_stale_render_flag`); Esc does the same in a Render Each Camera queue.
   - The camera is remembered by object name (`applied_cam`): renaming the ruling camera applies
     it again (temporary "Name\*" edits are dropped).
 - Switch off: the upstream hook panel stays but is hidden (nothing appended). Every scene a
