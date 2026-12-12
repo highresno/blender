@@ -169,7 +169,9 @@ def collect(fid, reg=None):
                 or any(path.startswith(o) for o in own + packages if o.endswith("/")) \
                 or not os.path.exists(os.path.join(ROOT, path)):
             continue
-        if names_file(own_text, path):
+        # Only files we added are own files; an upstream file named in Files (a hook another
+        # feature owns, e.g. bl_ui/space_node.py) must never be listed for deletion.
+        if names_file(own_text, path) and not in_release(path):
             own.append(path)
     log = subprocess.run(["git", "log", "--format=%h %s", "--grep", "Feature: " + fid],
                          cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
