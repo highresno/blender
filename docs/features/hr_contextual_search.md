@@ -33,7 +33,8 @@ is unchanged.
   that are not registered (feature off) are left out.
 - **Learning**: rows chosen in the search count for their exact context
   (`wm.hr_contextual_search_pick`); a timer (1 s) also counts new entries in
-  `window_manager.operators` (with set enum options), but only where the editor they ran in is
+  `window_manager.operators` (keeping only one set enum option, the first of `type`, `action`,
+  `mode`, `target`: `LEARN_ARGS`, so the key matches menu rows), but only where the editor they ran in is
   certain: the operator's module belongs to one editor type (`LEARN_EDITORS`: node, outliner,
   edit-mode modules, graph, dope sheet, NLA, sequencer, clip) and exactly one area of that type
   is open. Everything else (e.g. `object.*`, used from the 3D View, Properties and Outliner) is

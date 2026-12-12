@@ -35,6 +35,9 @@ LEARN_SKIP_NAMES = {"select", "select_all", "select_box", "select_circle", "sele
                     "select_mode", "link", "translate_attach", "add_node", "item_activate",
                     "item_openclose", "item_drag_drop"}
 
+# Options kept in keys learned by the timer: the ones menus use to tell rows of one operator apart.
+LEARN_ARGS = ("type", "action", "mode", "target")
+
 _state = {"key": "", "refs": {}}
 _seen_ops = None    # pointers of window_manager.operators already counted
 _ran_by_us = []     # (bl_idname, time) of operators the search ran itself (counted by pick)
@@ -220,13 +223,15 @@ def _key_of(op):
     module, _, name = op.bl_idname.partition("_OT_")
     if not name or module.lower() in LEARN_SKIP_MODULES or name in LEARN_SKIP_NAMES:
         return None
+    # Only the option that tells menu rows apart (Add Modifier > Bevel). Other options are often
+    # set by the operator itself, and a key with an option no menu row has is never shown.
     args = []
     try:
-        for prop in op.properties.bl_rna.properties:
-            if (prop.type == 'ENUM' and not prop.is_enum_flag
-                    and op.properties.is_property_set(prop.identifier)):
-                args.append("{}={!r}".format(prop.identifier, getattr(op.properties, prop.identifier)))
-            if len(args) >= 2:
+        for name in LEARN_ARGS:
+            prop = op.properties.bl_rna.properties.get(name)
+            if (prop is not None and prop.type == 'ENUM' and not prop.is_enum_flag
+                    and op.properties.is_property_set(name)):
+                args.append("{}={!r}".format(name, getattr(op.properties, name)))
                 break
     except Exception:
         args = []
