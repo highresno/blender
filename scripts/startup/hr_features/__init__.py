@@ -110,8 +110,11 @@ def gate(feature_id, register_fn, unregister_fn, draw_settings=None):
 
 def report_error(feature_id, text=None):
     """Record a runtime error of a feature (call it in an `except` block, or pass the text)."""
-    _errors[feature_id] = text or traceback.format_exc()
-    print("Brew feature {} error:\n{}".format(feature_id, _errors[feature_id]))
+    text = text or traceback.format_exc()
+    if _errors.get(feature_id) == text:
+        return  # A timer that fails every tick prints the same error only once.
+    _errors[feature_id] = text
+    print("Brew feature {} error:\n{}".format(feature_id, text))
 
 
 def _start(feature_id):
