@@ -73,7 +73,10 @@ on), straight links, and the same spacing as Clean Up.
 - Shift is read from the window's live key state (`eventstate->modifier`), so it also works when
   Shift was held before the move started.
 - The stop keeps state per move (`stop_state()` in hr_node_snap.cc: start position, last offset, ignored
-  nodes); a new move is detected by a new TransInfo or start position.
+  nodes); a new move is detected by a new TransInfo or start position. The ignored set is only
+  compared against the live nodes of the current move, never dereferenced, so a node deleted
+  between moves cannot crash it (fixed 2026-12-12; before, G, Esc, delete a nearby node, G again
+  could read freed memory).
 - Weak spots: guides use each node's bounds and socket positions from the last redraw, so a
   node that was never drawn (just added) only snaps to the grid in the first frame. Links to
   hidden sockets are skipped. Only translation (not R/S) uses it.

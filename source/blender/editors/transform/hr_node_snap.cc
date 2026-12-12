@@ -226,17 +226,20 @@ float2 apply_stops(const float2 offset,
                    const float spacing_y,
                    const bool stop_y)
 {
-  /* Ignored nodes count again once the block is free of them. */
+  /* Ignored nodes count again once the block is free of them. The set is only compared, never
+   * dereferenced: it can hold nodes of an earlier move that were deleted since (a new move with
+   * the same TransInfo address and start position keeps the state), so only the live nodes in
+   * `others` are read, and pointers that are not among them are dropped. */
   const rctf candidate = translated(block0, offset);
-  Vector<const bNode *> freed;
-  for (const bNode *node : stop_state().ignored) {
-    if (!rects_overlap(candidate, stop_zone(node->runtime->draw_bounds, spacing_x, spacing_y))) {
-      freed.append(node);
+  Set<const bNode *> still_ignored;
+  for (const bNode *node : others) {
+    if (stop_state().ignored.contains(node) &&
+        rects_overlap(candidate, stop_zone(node->runtime->draw_bounds, spacing_x, spacing_y)))
+    {
+      still_ignored.add(node);
     }
   }
-  for (const bNode *node : freed) {
-    stop_state().ignored.remove(node);
-  }
+  stop_state().ignored = std::move(still_ignored);
 
   const rctf prev = translated(block0, stop_state().prev_offset);
   float2 result = offset;
