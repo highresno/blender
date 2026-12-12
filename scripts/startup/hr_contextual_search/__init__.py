@@ -14,6 +14,7 @@
 # wm.hr_contextual_search_pick when a row is chosen. See docs/features/hr_contextual_search.md.
 
 import ast
+import atexit
 import time
 
 import bpy
@@ -165,12 +166,12 @@ class WM_OT_hr_contextual_search_pick(Operator):
                 starred = usage.toggle_star(context_key, self.key)
                 self.report({'INFO'}, "Starred here" if starred else "Star removed")
                 bpy.app.timers.register(_reopen, first_interval=0.05)
+                usage.save()
             else:
                 usage.bump(context_key, self.key)
                 idname = _bl_idname(self.key)
                 if idname:
                     _ran_by_us.append((idname, time.time()))
-            usage.save()
         except Exception:
             hr_features.report_error(FEATURE)
             return {'CANCELLED'}
@@ -334,7 +335,7 @@ def _learn_tick():
                 # Without the selection count: it may have changed between the previous tick and
                 # the operator. Lookups add this level in (usage.used).
                 usage.bump(contexts.without_count(context_key), item)
-        usage.save()
+        usage.save_soon()
     except Exception:
         hr_features.report_error(FEATURE)
     return 1.0
@@ -374,6 +375,13 @@ classes = (
 )
 
 
+def _save_at_quit():
+    try:
+        usage.save()
+    except Exception:
+        pass
+
+
 def _register():
     global _seen_ops
     for cls in classes:
@@ -386,9 +394,11 @@ def _register():
     _seen_ops = None
     _before.clear()
     bpy.app.timers.register(_learn_tick, first_interval=1.0, persistent=True)
+    atexit.register(_save_at_quit)
 
 
 def _unregister():
+    atexit.unregister(_save_at_quit)
     for km, kmi in addon_keymaps:
         km.keymap_items.remove(kmi)
     addon_keymaps.clear()

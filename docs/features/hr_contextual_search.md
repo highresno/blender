@@ -92,7 +92,11 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   `WM_operator_pystring_ex` writes them without `bpy.ops.`, or `prop:<Struct>.<prop>[=<item>]`.
 - Settings and data: `<config>/hr_contextual_search.json` (`v` 4; `uses`: scores per context,
   `stars` per context without the count), one per channel. Files from v2 are dropped; v3 files
-  are moved to v4 keys when read (`usage._upgrade_v3`). Nothing in .blend files.
+  are moved to v4 keys when read (`usage._upgrade_v3`). Learned use is written at most every
+  30 s (`usage.save_soon`), stars at once, and everything at quit (`atexit`) and when the feature
+  is switched off; compact JSON. If another Blender on the same channel wrote the file since,
+  its changes are merged in first (`usage._merge_from_disk`: newest use per row wins; stars of a
+  context win for the Blender that changed them). Nothing in .blend files.
 - Touches other features: none. `suggestions.py` names `node.hr_preview_active`,
   `node.hr_clean_up` and `node.hr_straighten_links` as optional rows; they are left out when
   those features are off.

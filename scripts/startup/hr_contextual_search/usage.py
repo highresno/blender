@@ -26,12 +26,24 @@ from . import contexts
 HALF_LIFE = 14 * 24 * 3600
 MAX_STARS = 10
 PRUNE_BELOW = 0.01
+SAVE_EVERY = 30.0   # seconds between writes of learned use (stars are written at once)
 _data = None
 _dirty = False
+_last_save = 0.0
+_disk_mtime = None      # mtime of the file when last read or written by this Blender
+_forgot_at = 0.0        # Forget Learning: uses on disk from before this are not merged back
+_star_keys_changed = set()  # contexts whose stars this Blender changed (they win when merging)
+
+
+_path_cache = []
 
 
 def _path():
-    return os.path.join(bpy.utils.user_resource('CONFIG'), "hr_contextual_search.json")
+    # Kept, so the save at quit does not need bpy while Python shuts down.
+    if not _path_cache:
+        _path_cache.append(os.path.join(bpy.utils.user_resource('CONFIG'),
+                                        "hr_contextual_search.json"))
+    return _path_cache[0]
 
 
 VERSION = 4
@@ -41,20 +53,34 @@ def _empty():
     return {"v": VERSION, "uses": {}, "stars": {}}
 
 
+def _read_file():
+    """{"uses", "stars"} from the file in today's form, or None (missing, broken, too old)."""
+    try:
+        with open(_path(), encoding="utf-8") as f:
+            loaded = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not (isinstance(loaded, dict) and loaded.get("v") in (3, VERSION)):
+        return None
+    d = {"v": VERSION, "uses": _valid_uses(loaded.get("uses")),
+         "stars": _valid_stars(loaded.get("stars"))}
+    if loaded.get("v") == 3:
+        _upgrade_v3(d)
+    return d
+
+
+def _mtime():
+    try:
+        return os.stat(_path()).st_mtime
+    except OSError:
+        return None
+
+
 def data():
-    global _data
+    global _data, _disk_mtime
     if _data is None:
-        _data = _empty()
-        try:
-            with open(_path(), encoding="utf-8") as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict) and loaded.get("v") in (3, VERSION):
-                _data["uses"] = _valid_uses(loaded.get("uses"))
-                _data["stars"] = _valid_stars(loaded.get("stars"))
-                if loaded.get("v") == 3:
-                    _upgrade_v3(_data)
-        except (OSError, ValueError):
-            pass
+        _disk_mtime = _mtime()
+        _data = _read_file() or _empty()
     return _data
 
 
@@ -97,7 +123,7 @@ def _upgrade_v3(d):
         target += [i for i in items if i not in target]
     d["uses"] = uses
     d["stars"] = {k: v[-MAX_STARS:] for k, v in stars.items()}
-    _touch()
+    d["upgraded"] = True
 
 
 def _valid_stars(stars):
@@ -110,19 +136,54 @@ def _valid_stars(stars):
     return result
 
 
+def save_soon():
+    """Write learned use at most every SAVE_EVERY seconds (called by the learning timer)."""
+    if _dirty and time.time() - _last_save >= SAVE_EVERY:
+        save()
+
+
 def save(force=False):
-    """Write the file if something changed (called by the learning timer and on unregister)."""
-    global _dirty
+    """Write the file if something changed (stars, Forget Learning, unregister, quit)."""
+    global _dirty, _last_save, _disk_mtime
+    if _data is not None and _data.pop("upgraded", False):
+        _dirty = True
     if not (_dirty or force) or _data is None:
         return
+    _merge_from_disk()
     _prune()
     path = _path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(_data, f, indent=1)
+        json.dump(_data, f, separators=(",", ":"))
     os.replace(tmp, path)
     _dirty = False
+    _last_save = time.time()
+    _disk_mtime = _mtime()
+
+
+def _merge_from_disk():
+    """Another Blender on the same channel wrote the file since we read it: keep its changes.
+    Per item the newest use wins; per context the stars of the Blender that changed them win."""
+    if _mtime() == _disk_mtime:
+        return
+    disk = _read_file()
+    if disk is None:
+        return
+    uses = _data["uses"]
+    for key, items in disk["uses"].items():
+        mine = uses.setdefault(key, {})
+        for i, e in items.items():
+            if e[1] > _forgot_at and (i not in mine or e[1] > mine[i][1]):
+                mine[i] = e
+    stars = _data["stars"]
+    for key in set(stars) | set(disk["stars"]):
+        if key in _star_keys_changed:
+            continue
+        if key in disk["stars"]:
+            stars[key] = disk["stars"][key]
+        else:
+            del stars[key]
 
 
 def _prune():
@@ -196,6 +257,7 @@ def toggle_star(key, item_id):
         data()["stars"][key] = current
     else:
         data()["stars"].pop(key, None)
+    _star_keys_changed.add(key)
     _touch()
     return starred
 
@@ -212,6 +274,8 @@ def unstar(key, item_id):
 
 def forget_learning():
     """Clear the ranking; stars stay."""
+    global _forgot_at
+    _forgot_at = time.time()
     data()["uses"] = {}
     _touch()
     save()
