@@ -107,15 +107,22 @@ https://claude.ai/artifact/XAK8rpjsGuMq3kN98YRczd (Smart artboard).
   `window_manager.operators`.
 
 ## Remove
-1. Delete `scripts/startup/hr_contextual_search/`, `docs/features/hr_contextual_search.md` and
+1. Delete `scripts/startup/hr_contextual_search/` (the whole folder, `__pycache__` too, or the
+   check still finds the package), `docs/features/hr_contextual_search.md` and
    `source/blender/editors/interface/templates/interface_template_search_menu_hr.hh`.
 2. Remove its row in `scripts/startup/hr_features/registry.py`, `UPSTREAM.md` › Local changes
    and its three rows in `GLOSSARY.md` (Contextual Search, Context key, Star).
 3. In `interface_template_search_menu.cc` remove every `fork: hr_contextual_search` line or
    block (the forward declaration and `hr` member, the include with its namespace lines, the
    three calls in `menu_items_from_ui_create()`, the calls in `menu_search_exec_fn()` and
-   `menu_search_update_fn()`), and put back `void * /*arg1*/` in `menu_search_exec_fn()`.
-4. `<config>/hr_contextual_search.json` can be deleted; nothing is stored in .blend files.
+   `menu_search_update_fn()`, with the blank line after it), and put back `void * /*arg1*/` in
+   `menu_search_exec_fn()`. The two namespace lines around the include are not marked: remove
+   them with it. Simplest: take the file from the last upstream sync commit (`git log -1 --format=%h
+   --grep "from the official release"`, today `c09c3180`) with `git checkout <hash> -- <file>`,
+   if `git grep -n "fork:" <file>` shows no other feature's edits. `git diff <hash> -- <file>`
+   must be empty afterwards. Nothing else in the build refers to the `.hh`.
+4. In the `docs/features/_removed.md` row, name the deleted `.hh` (the check needs it).
+5. `<config>/hr_contextual_search.json` can be deleted; nothing is stored in .blend files.
 
 Checklist (`python3 scripts/fork/feature.py files hr_contextual_search` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_contextual_search/`,
