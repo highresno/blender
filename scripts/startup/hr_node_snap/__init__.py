@@ -80,8 +80,8 @@ def _tick():
     try:
         _send(True)
     except Exception:
+        # Keep the timer: returning None would stop spacing updates until restart.
         hr_features.report_error(FEATURE)
-        return None
     return 0.5
 
 

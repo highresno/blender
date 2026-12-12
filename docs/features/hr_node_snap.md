@@ -64,7 +64,7 @@ on), straight links, and the same spacing as Clean Up.
 
 ## Debug
 - Runs when Node Snapping shows as on in Brew Features; Ctrl-drag a node near another and a
-  pink line appears. Lines are hidden while the node editor's overlays are off.
+  dashed orange line appears. Lines are hidden while the node editor's overlays are off.
 - Lines are drawn first in `drawTransformView()`, before Blender's overlay check, which is always
   false for the node editor (first version drew after it and showed nothing).
 - "This build has no node snapping yet" in Brew Features: the Python is newer than the build;
