@@ -101,11 +101,19 @@ Check that `NODE_MT_node` and `NODE_MT_context_menu` still exist.
 ## Remove
 Delete `scripts/startup/hr_node_straighten/`, delete the two fork blocks in `rna_nodetree.cc` (or
 `git revert` the commit above), remove the row in `hr_features/registry.py`, `GLOSSARY.md` and
-`UPSTREAM.md`, delete `<config>/hr_node_straighten.json`, and delete this file. The `hr_preview`
-check in `_is_layout_node()` goes with it.
+`UPSTREAM.md`, delete `<config>/hr_node_straighten.json`, and delete this file. A marker sits on the first line of each edit (a block can run on for several lines): `git log -p --grep "Feature: hr_node_straighten" -- <file>` shows each edit in full. `git revert` is
+not practical any more: later commits built on these.
+The row in `docs/features/_removed.md` must name the commit from before trailers (`4bf51864`),
+or the check fails on it.
+The `fork: hr_node_preview` line in `_is_layout_node()` goes with the package: drop
+`scripts/startup/hr_node_straighten/__init__.py` from `docs/features/hr_node_preview.md` (Files ›
+Touches other features, Remove, checklist).
 `hr_node_snap` (Node Snapping) reads X/Y Spacing from `WindowManager.hr_straighten`; without
-Node Layout it falls back to 40 / 20 px, so it can stay. Update its doc's Depends on line and
-`uses` in `registry.py`.
+Node Layout it falls back to 40 / 20 px, so it can stay. Remove `uses=("hr_node_straighten",)`
+from its row in `registry.py` (the check fails otherwise), and set its doc's Depends on line to
+nothing and its "Touches other features" line to none. `hr_contextual_search` lists
+`node.hr_clean_up` / `node.hr_straighten_links` as optional rows and leaves them out on its own.
+(Trial removal 2026-12-12: check passed after these steps.)
 
 Checklist (`python3 scripts/fork/feature.py files hr_node_straighten` lists the same):
 - [ ] Delete own files: `scripts/startup/hr_node_straighten/`,
@@ -115,5 +123,5 @@ Checklist (`python3 scripts/fork/feature.py files hr_node_straighten` lists the 
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
 - [ ] Features that use it (`hr_node_snap`): follow the notes above.
-- [ ] Add a line to `docs/features/_removed.md` (id, date, why), then run `python3
+- [ ] Add a line to `docs/features/_removed.md` (id, date, why, `4bf51864`), then run `python3
   scripts/fork/check_features.py`.
