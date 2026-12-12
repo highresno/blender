@@ -12,6 +12,7 @@
 #pragma once
 
 struct ARegion;
+struct bContext;
 struct rcti;
 struct uiWidgetColors;
 
@@ -40,6 +41,14 @@ bool hr_easing_drag(Button *but, int handle, float mx, float my, const float off
  * dragged (true on press, false on release or cancel).
  */
 void hr_easing_freeze(const Button *but, bool freeze);
+
+/**
+ * Tell Python that a drag starts ("BEGIN") or is cancelled ("CANCEL"), by calling the operator
+ * `UI_OT_hr_easing_drag` with `state` set, if it is registered (Graph Easing on). Python keeps
+ * each key's own handles on BEGIN and puts them back on CANCEL. Nothing happens when the
+ * operator is missing.
+ */
+void hr_easing_notify(bContext *C, const char *state);
 
 /** Read the four values; false if the property is not a float[4]. */
 bool hr_easing_get(const Button *but, float r_values[4]);

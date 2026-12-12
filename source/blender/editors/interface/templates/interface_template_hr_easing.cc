@@ -28,6 +28,9 @@
 
 #include "RNA_access.hh"
 
+#include "WM_api.hh"
+#include "WM_types.hh"
+
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 #include "interface_hr_easing.hh"
@@ -100,6 +103,18 @@ struct EaseView {
   }
 };
 }  // namespace
+
+void hr_easing_notify(bContext *C, const char *state)
+{
+  wmOperatorType *ot = WM_operatortype_find("UI_OT_hr_easing_drag", true);
+  if (ot == nullptr) {
+    return;
+  }
+  PointerRNA ptr = WM_operator_properties_create_ptr(ot);
+  RNA_string_set(&ptr, "state", state);
+  WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &ptr, nullptr);
+  WM_operator_properties_free(&ptr);
+}
 
 bool hr_easing_get(const Button *but, float r_values[4])
 {

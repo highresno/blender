@@ -9,7 +9,8 @@
 Graph Editor › sidebar (N) › **Easing** tab:
 - A graph like CSS `cubic-bezier()`: a curve from bottom left to top right with two handles,
   **Out** (bottom left) and **In** (top right). Drag a handle; Ctrl snaps to steps of 0.05; Esc
-  or right click while dragging puts it back. Handles may go above 1 and below 0 (overshoot,
+  or right click while dragging puts every selected key back as it was (each its own handles,
+  Magnus 2026-12-12). Handles may go above 1 and below 0 (overshoot,
   anticipation); time stays inside 0–100 %. One undo step per drag. The graph always zooms so
   both handles are visible (Magnus 2026-12-11); the zoom stands still while dragging and
   catches up on release. Colors follow the theme: background like a slider track, curve in the
@@ -49,7 +50,8 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
 - Python: `scripts/startup/hr_graph_easing/__init__.py` (properties on `WindowManager.hr_graph_easing`, panel,
   operators, keys, right-click menu entries), `easing.py` (reading and writing handles),
   `presets.py` (JSON file, thumbnails). Test without Blender:
-  `python3 scripts/fork/test_hr_graph_easing.py` (drag a handle, read it back, per selection).
+  `python3 scripts/fork/test_hr_graph_easing.py` (drag a handle, read it back, per selection;
+  Esc restores each key).
 - C++ (own files):
   - `source/blender/editors/interface/interface_hr_easing.hh` (declarations),
   - `source/blender/editors/interface/templates/interface_template_hr_easing.cc` (drawing, handle math,
@@ -91,14 +93,19 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   the property on every mouse move and applies it like a curve button, which runs the
   property's update; the update compares with the last values to know which side moved and
   calls `easing.apply()`.
+- Esc: on press the widget calls the Python operator `UI_OT_hr_easing_drag` (state `BEGIN`;
+  `hr_easing_notify()` in `interface_template_hr_easing.cc`), which keeps every touched key's
+  handles, handle types and interpolation (`easing.snapshot()`). On Esc or right click it calls
+  it with `CANCEL`: Python puts them back (`easing.restore()`) and sets the graph's last values
+  to the start values, so the widget's own cancel apply right after changes nothing. If the
+  operator is not registered, the call does nothing.
 - Undo: window manager properties have no undo, so the widget sets `BUT_UNDO` itself (one step
   per drag) and the Out/In sliders push one step 0.4 s after they stop (timer).
 - First version showed In from the reference key's own left handle even when the next key was
   selected, while dragging In wrote the next key's left handle, so the In dot jumped back
   (fixed; the test above covers it).
 - Weak spots: on a flat segment (both keys the same value) a handle cannot go up or down, so
-  the graph snaps the handle back to the line. Esc during a drag puts the reference key's old
-  values on all selected keys (not each key's own); use Ctrl+Z for that. With several keys
+  the graph snaps the handle back to the line. With several keys
   selected the graph shows only the reference key. Keys without a neighbour on a side are
   skipped on that side. NLA time mapping is not an issue (only relative positions are used).
 - The Easing tab and Ctrl+Alt+C/V are hidden in the Drivers editor (same editor type, `poll`
@@ -109,14 +116,16 @@ handle changes only that side, Ctrl+Alt+C/V, no F9-style Easy Ease keys, oversho
   graph.
 - Not seen on screen when written (built in the cloud): look of the widget and tiles.
 - Switch off: the C++ button type and `UILayout.template_hr_easing` stay compiled in, but
-  nothing uses them, so Blender behaves as without the feature.
+  nothing uses them, so Blender behaves as without the feature (the widget's call to
+  `UI_OT_hr_easing_drag` finds no operator and does nothing).
 
 ## On sync
 Check that `ButtonType` in `UI_interface_c.hh` still has `CurveProfile` and `SearchMenu` (undo
 cut-off), that `do_button()` and `apply_but()` in `interface_handlers.cc` still switch on the
 type, that `button_activate_state()`, `numedit_apply()` and `window_to_block()` still exist with
 the same arguments (used by the `.inc`), that the draw switch in `interface_widgets.cc` still
-passes `tui->wcol_curve`, that `api_ui_item_rna_common()` still exists in `rna_ui_api.cc`, and
+passes `tui->wcol_curve`, that `WM_operator_name_call_ptr()` and `wm::OpCallContext::ExecDefault`
+still exist (used by `hr_easing_notify()`), that `api_ui_item_rna_common()` still exists in `rna_ui_api.cc`, and
 that `context.editable_fcurves` / `active_editable_fcurve` still exist in the Graph Editor.
 
 ## Remove

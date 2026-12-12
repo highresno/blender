@@ -104,6 +104,24 @@ def main():
     if not close(easing.read(b, 0, 1), (0.3, 0.1, 0.6, 0.9)):
         failures.append("second curve: {}".format(easing.read(b, 0, 1)))
 
+    # Esc during a drag: every key gets its own handles back (Magnus 2026-12-12), not the
+    # reference key's values.
+    keys = [Key(i * 10.0, (i % 2) * 5.0, True) for i in range(3)]
+    keys[1].handle_right = (13.0, 6.0)
+    keys[1].handle_right_type = keys[1].handle_left_type = 'FREE'
+    keys[0].interpolation = 'LINEAR'
+    fc = Curve(keys)
+    ctx = Context([fc], fc)
+    before = [(k.handle_left, k.handle_right, k.handle_left_type, k.handle_right_type,
+               k.interpolation) for k in keys]
+    snap = easing.snapshot(ctx)
+    easing.apply(ctx, (0.9, 1.5, 0.1, -0.5))
+    easing.restore(ctx, snap)
+    after = [(k.handle_left, k.handle_right, k.handle_left_type, k.handle_right_type,
+              k.interpolation) for k in keys]
+    if after != before:
+        failures.append("restore after Esc: {} != {}".format(after, before))
+
     if failures:
         print("FAILED:\n- " + "\n- ".join(failures))
         return 1

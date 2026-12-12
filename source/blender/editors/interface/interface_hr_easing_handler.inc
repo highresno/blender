@@ -8,8 +8,9 @@
  * static helpers (button_activate_state, numedit_apply). Drawing and the math are in
  * templates/interface_template_hr_easing.cc. See docs/features/hr_graph_easing.md.
  *
- * Press picks the nearest handle and keeps the zoom still, drag moves it (Ctrl snaps to 0.05 steps), release ends,
- * Esc or right click puts the values back. Every move applies the button like a curve widget,
+ * Press picks the nearest handle and keeps the zoom still, drag moves it (Ctrl snaps to 0.05
+ * steps), release ends, Esc or right click puts the values back (Python restores each key's own
+ * handles). Every move applies the button like a curve widget,
  * which runs the property's RNA update (Python moves the keyframes live); undo is pushed once
  * when the drag ends.
  */
@@ -21,6 +22,7 @@ void hr_easing_set(Button *but, const float values[4]);
 int hr_easing_pick(const Button *but, float mx, float my, float r_offset[2]);
 bool hr_easing_drag(Button *but, int handle, float mx, float my, const float offset[2], bool snap);
 void hr_easing_freeze(const Button *but, bool freeze);
+void hr_easing_notify(bContext *C, const char *state);
 
 namespace {
 struct HrEasingDrag {
@@ -45,6 +47,8 @@ static int do_but_HR_EASING(
       }
       hr_easing_state.handle = hr_easing_pick(but, mx, my, hr_easing_state.offset);
       hr_easing_freeze(but, true);
+      /* Python keeps each key's own handles, for Esc. */
+      hr_easing_notify(C, "BEGIN");
       data->draglastx = mx;
       data->draglasty = my;
       button_activate_state(C, but, BUTTON_STATE_NUM_EDITING);
@@ -66,6 +70,8 @@ static int do_but_HR_EASING(
     }
     else if (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE)) {
       if (event->val == KM_PRESS) {
+        /* Python puts each key's own handles back; the cancel apply below then changes nothing. */
+        hr_easing_notify(C, "CANCEL");
         hr_easing_set(but, hr_easing_state.orig);
         hr_easing_freeze(but, false);
         data->cancel = true;

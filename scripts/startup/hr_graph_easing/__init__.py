@@ -28,6 +28,9 @@ _syncing = False
 _clipboard = None
 _UNDO_DELAY = 0.4
 _undo_pending = None
+# While a graph handle is dragged: (graph values at the start, every touched key's own handles),
+# so Esc puts each key back as it was, not the reference key's values.
+_drag = None
 
 
 def _set_curve_quietly(props, values):
@@ -181,6 +184,31 @@ class GRAPH_OT_hr_easing_paste(_GraphPoll, Operator):
             self.report({'WARNING'}, "No selected keys with a neighbour")
             return {'CANCELLED'}
         _set_curve_quietly(context.window_manager.hr_graph_easing, _clipboard)
+        return {'FINISHED'}
+
+
+class UI_OT_hr_easing_drag(Operator):
+    """Called by the easing graph (C++) when a drag starts or is cancelled (Esc, right click)"""
+    bl_idname = "ui.hr_easing_drag"
+    bl_label = "Easing Drag"
+    bl_options = {'INTERNAL'}
+
+    state: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        global _drag
+        try:
+            if self.state == 'BEGIN':
+                _drag = (tuple(context.window_manager.hr_graph_easing.curve),
+                         easing.snapshot(context))
+            elif self.state == 'CANCEL' and _drag is not None:
+                last, snap = _drag
+                _drag = None
+                easing.restore(context, snap)
+                # The widget then applies its old values once more: nothing has changed then.
+                _set_curve_quietly(context.window_manager.hr_graph_easing, last)
+        except Exception:
+            hr_features.report_error(FEATURE)
         return {'FINISHED'}
 
 
@@ -378,6 +406,7 @@ classes = (
     HR_GraphEasingProps,
     GRAPH_OT_hr_easing_copy,
     GRAPH_OT_hr_easing_paste,
+    UI_OT_hr_easing_drag,
     GRAPH_OT_hr_easing_copy_text,
     GRAPH_OT_hr_easing_preset_apply,
     GRAPH_OT_hr_easing_preset_save,
@@ -391,9 +420,10 @@ addon_keymaps = []
 
 
 def _register():
-    global _last, _clipboard
+    global _last, _clipboard, _drag
     _last = None
     _clipboard = None
+    _drag = None
     # UILayout's functions are only reachable on an instance, so ask RNA (hasattr on the class
     # is always False, which first made the feature fail on a build that had it).
     if "template_hr_easing" not in bpy.types.UILayout.bl_rna.functions:

@@ -128,6 +128,42 @@ def apply(context, values, sides=BOTH):
     return count
 
 
+def snapshot(context):
+    """Everything apply() may change on the selected keys: [(fcurve, [(index, state)])]."""
+    result = []
+    for fc, idx in selected_keys(context):
+        points = fc.keyframe_points
+        keys = sorted({j for i in idx for j in (i - 1, i) if j >= 0})
+        result.append((fc, [(j, (
+            points[j].handle_left_type, points[j].handle_right_type,
+            tuple(points[j].handle_left), tuple(points[j].handle_right),
+            points[j].interpolation)) for j in keys]))
+    return result
+
+
+def restore(context, snap):
+    """Put back what snapshot() saw (Esc during a drag: each key gets its own handles back)."""
+    touched = set()
+    for fc, keys in snap:
+        try:
+            points = fc.keyframe_points
+            n = len(points)
+            for j, (lt, rt, hl, hr, interp) in keys:
+                if j >= n:
+                    continue
+                k = points[j]
+                k.handle_left_type = lt
+                k.handle_right_type = rt
+                k.handle_left = hl
+                k.handle_right = hr
+                k.interpolation = interp
+            fc.update()
+            touched.add(fc.id_data)
+        except ReferenceError:
+            continue  # The curve was deleted meanwhile.
+    _refresh(context, touched)
+
+
 def _free(k):
     if k.handle_left_type != 'FREE':
         k.handle_left_type = 'FREE'
