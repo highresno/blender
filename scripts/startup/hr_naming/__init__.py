@@ -157,6 +157,7 @@ class _S:
     busy = False
     batches = []     # [{(attr, uid): old_name}] for undo/redo chaining
     chain = None     # "undo" / "redo" waiting in a timer
+    chaining = False # True while our own chained undo/redo runs: it must never chain again
     sig = ()         # scene_prefix.signature() at the last snapshot or prefix step
     ready = False    # a snapshot exists (bpy.data is not readable while startup scripts load)
 
@@ -418,19 +419,24 @@ def _chain_timer():
     ov = _window_override()
     if what and ov:
         try:
+            S.chaining = True
             with bpy.context.temp_override(**ov):
                 getattr(bpy.ops.ed, what)()
         except RuntimeError:
             pass  # Nothing left to undo/redo.
         except Exception:
             hr_features.report_error("hr_naming")
+        finally:
+            S.chaining = False
     return None
 
 
 def _after_undo_redo(what):
     try:
         snapshot()
-        if S.chain is None and any(_batch_matches(b) for b in S.batches[-16:]):
+        # One Ctrl+Z steps over at most one extra step. Without the S.chaining check the chained
+        # undo fired undo_post again, matched an older batch and undid step after step.
+        if S.chain is None and not S.chaining and any(_batch_matches(b) for b in S.batches[-16:]):
             S.chain = what
             bpy.app.timers.register(_chain_timer, first_interval=0.0)
     except Exception:

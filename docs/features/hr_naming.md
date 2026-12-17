@@ -70,6 +70,9 @@ files they touched are back to upstream).
   name; "new" means "not in the snapshot". Switching the feature off and on resets it, so nothing
   made while it was off is renumbered. Errors in the timer, handlers and undo chain show in the
   Brew Features row.
+- Undo chain: after an undo/redo that lands on a state where a renamed batch has its old `.001`
+  names again, one more undo/redo is done from a timer. A chained undo never chains again
+  (`S.chaining`); before 2026-12-17 it could, and one Ctrl+Z could undo many steps at once.
 - A trailing number counts as ours only with a leading zero (`_01`, `_007`) or when another name
   of the same kind and root has one (`Cube_10` next to `Cube_01`, Fixed 01). Otherwise it is part
   of the name: `Shelf_120` -> `Shelf_120_01`, `Shelf_120_02` (Magnus 2026-12-12). Edge: a Fixed-01
