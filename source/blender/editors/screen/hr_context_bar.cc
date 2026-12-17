@@ -252,6 +252,11 @@ void ED_hr_context_bar_follow_mouse(bContext *C, wmWindow *win, bScreen *screen,
     /* Over the top bar, status bar or outside: keep the bar where it is. */
     return;
   }
+  if (C == nullptr) {
+    /* ED_screens_init() calls ED_screen_set_active_region() without a context while a file
+     * loads (at startup too). The next mouse move places the bar. */
+    return;
+  }
   wmWindowManager *wm = CTX_wm_manager(C);
   const IDProperty *group = cb_settings(wm);
 

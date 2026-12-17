@@ -105,6 +105,9 @@ grill thread 2026-12-12 (Q1–Q13, I1–I5).
   the stored top-left (pixels at UI scale 1 from the main region's top left) into
   `runtime->offset_x/y` at layout time. Weak spot (not seen on screen yet): if moving lags or
   jumps, look there and at `HR_CONTEXT_BAR_OT_move`.
+- `ED_hr_context_bar_follow_mouse()` gets `C == nullptr` from `ED_screens_init()` while a file
+  loads (startup with the mouse over an editor). It must return early there; reading the context
+  crashed Brew on every start (fixed 2026-12-17).
 - Buttons run in the editor's main region (`temp_override(region=WINDOW)`), so editor operators
   poll as from the editor. A grey button = its operator's poll fails here.
 - F3 pick: Python sets `WindowManager["hr_context_bar_pick"]` = slot and opens `wm.search_menu`;
