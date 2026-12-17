@@ -699,10 +699,8 @@ enum eRegion_Type : short {
   RGN_TYPE_ASSET_SHELF = 14,
   RGN_TYPE_ASSET_SHELF_HEADER = 15,
   RGN_TYPE_SCRUBBING = 16,
-  /* Floating bar with the user's own buttons. fork: hr_context_bar */
-  RGN_TYPE_HR_CONTEXT_BAR = 17,
 
-#define RGN_TYPE_NUM (RGN_TYPE_HR_CONTEXT_BAR + 1) /* fork: hr_context_bar */
+#define RGN_TYPE_NUM (RGN_TYPE_SCRUBBING + 1)
 };
 
 /** Use for function args. */

@@ -61,7 +61,6 @@
 namespace blender {
 
 void ED_spacetype_hr_layers(); /* fork: hr_paint_layers */
-void ED_hr_context_bar_register_region_types(); /* fork: hr_context_bar */
 
 void ED_spacetypes_init()
 {
@@ -91,7 +90,6 @@ void ED_spacetypes_init()
   ED_spacetype_statusbar();
   ED_spacetype_topbar();
   spreadsheet::register_spacetype();
-  ED_hr_context_bar_register_region_types(); /* fork: hr_context_bar */
 
   /* Register operator types for screen and all spaces. */
   ED_operatortypes_userpref();

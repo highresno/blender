@@ -1652,7 +1652,7 @@ static void region_overlap_fix(ScrArea *area, ARegion *region)
 
 bool ED_region_is_overlap(const int spacetype, const int regiontype)
 {
-  if (ELEM(regiontype, RGN_TYPE_HUD, RGN_TYPE_HR_CONTEXT_BAR)) { /* fork: hr_context_bar */
+  if (regiontype == RGN_TYPE_HUD) {
     return true;
   }
   if ((U.uiflag2 & USER_REGION_OVERLAP) == 0) {
