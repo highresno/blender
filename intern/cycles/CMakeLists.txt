@@ -258,6 +258,7 @@ if(WITH_CYCLES_DEVICE_HIP)
   endif()
 endif()
 
+include(${CMAKE_SOURCE_DIR}/scripts/fork/gpu_kernels.cmake)  # fork: hr_update
 if(WITH_CYCLES_DEVICE_OPTIX)
   find_package(OptiX 8.0.0)
 

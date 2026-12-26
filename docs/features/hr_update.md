@@ -47,6 +47,13 @@ Since 2026-12-11 (Magnus) the button and its status text sit in the status bar, 
 after Blender's version text, so they no longer push Scene / View Layer in the top bar. Both are
 appended in Python (`draw_statusbar`, `draw_topbar`); no upstream file changed.
 
+Since 2026-12-26 the build has GPU rendering in Cycles on NVIDIA (CUDA and OptiX). A plain
+`make.bat ninja` build has no GPU kernels and no OptiX, so Preferences › System said "No compatible
+GPUs found". Building them needs the CUDA toolkit (several GB) and a long compile, so CMake
+downloads the official ones instead: the kernels (35 MB) from the `bpy` package of the same release
+on PyPI, and the OptiX headers from github.com/NVIDIA/optix-dev, once per release, into
+`build\hr_gpu\`. AMD (HIP), Intel (oneAPI) and DLSS are not included.
+
 ## Why
 Magnus never wants to download builds or open GitHub; he sees AI work minutes after it is pushed,
 and a broken build can never leave him without a working Blender. He also keeps the official
@@ -58,7 +65,10 @@ associations.
   `icons/` with its own `.gitattributes`).
 - PowerShell: `scripts/fork/hr.ps1` (launcher and swap helper), `scripts/fork/setup.ps1`
   (one-time setup).
-- Upstream edits: `source/blender/windowmanager/intern/wm_window.cc` (`fork: hr_update` lines in
+- GPU kernels: `scripts/fork/gpu_kernels.cmake` (when, and what is installed) and
+  `scripts/fork/gpu_kernels.py` (the download).
+- Upstream edits: `intern/cycles/CMakeLists.txt` (`fork: hr_update`: one line that includes
+  `gpu_kernels.cmake` before Cycles looks for OptiX); `source/blender/windowmanager/intern/wm_window.cc` (`fork: hr_update` lines in
   `wm_window_title_text`: the window title uses `BLENDER_HR_APP_NAME` from the launcher instead of
   "Blender <version>" when it is set); `source/blender/makesrna/intern/rna_screen.cc`
   (`fork: hr_update`: `Screen.hr_tag_refresh_popup(region)`, used by `refresh_popover()`).
@@ -87,9 +97,22 @@ failed), `e16218fc`, `4ae2573c` and `7077b8ce` (failed updates bring Blender bac
 - Popover not refreshing while open: `refresh_popover()` in `__init__.py` needs a build with
   `Screen.hr_tag_refresh_popup` (older builds skip it silently, so hovering is needed again).
   Switch off: nothing; without the Python caller the C++ function is never called.
+- No GPU in Preferences › System: `<build>\bin\<version>\scripts\addons_core\cycles\lib` must hold
+  `kernel_*.zst`; the OptiX tab only shows when the build found the headers (`build-*.log`: "OptiX
+  not found" means it did not). With both in place it is the driver: NVIDIA 580 or newer. A failed
+  download stops the build ("could not download the Cycles GPU kernels") and the next update tries
+  again; delete `build\hr_gpu` to download afresh.
+- Weak spot: the kernels only fit unchanged Cycles code. A change of ours in `intern/cycles/kernel`
+  (or in the data the kernels share with `intern/cycles`) would not reach the GPU, or would break
+  it; then the kernels must be built with the CUDA toolkit (`WITH_CYCLES_CUDA_BINARIES`).
 
 ## On sync
-Nothing to merge. Check that `STATUSBAR_HT_header` and `TOPBAR_HT_upper_bar` still exist (the button
+The GPU kernels follow the release by themselves (version from `BKE_blender_version.h`, OptiX
+version from `build_files/buildbot/config/blender_version.cmake`). Check that PyPI has a `bpy`
+package with a `win_amd64` file for the new release (`https://pypi.org/pypi/bpy/<version>/json`),
+and run `python3 scripts/fork/gpu_kernels.py <version> <optix version> <empty folder>` once.
+
+Otherwise nothing to merge. Check that `STATUSBAR_HT_header` and `TOPBAR_HT_upper_bar` still exist (the button
 is appended to both; the top bar only draws it when the status bar is hidden),
 that `make.bat` still accepts `ninja sccache <vs> builddir <dir>` and `update`, that the build
 still installs to `<build>\bin`, and that `BLENDER_USER_RESOURCES` still overrides the user
@@ -100,18 +123,20 @@ change, fix `rna_Screen_hr_tag_refresh_popup` in `rna_screen.cc`.
 
 ## Remove
 Not meant to be removed. If ever: delete `scripts/startup/hr_update/`, `scripts/fork/hr.ps1`,
-`scripts/fork/setup.ps1`, the fork lines in `wm_window.cc` and `rna_screen.cc`, the row in `hr_features/registry.py`,
+`scripts/fork/setup.ps1`, `scripts/fork/gpu_kernels.cmake`, `scripts/fork/gpu_kernels.py`, the
+fork lines in `intern/cycles/CMakeLists.txt`, `wm_window.cc` and `rna_screen.cc`, the row in `hr_features/registry.py`,
 `GLOSSARY.md` and `UPSTREAM.md`, FORK.md › Updates, and this file; then Magnus starts the build
 directly instead of through the shortcut.
 
 Checklist (`python3 scripts/fork/feature.py files hr_update` lists the same):
-- [ ] Delete own files: `scripts/fork/hr.ps1`, `scripts/fork/setup.ps1`,
+- [ ] Delete own files: `scripts/fork/gpu_kernels.cmake`, `scripts/fork/gpu_kernels.py`,
+  `scripts/fork/hr.ps1`, `scripts/fork/setup.ps1`,
   `scripts/startup/hr_update/`, `docs/features/hr_update.md`.
-- [ ] Undo every `fork: hr_update` edit in: `source/blender/makesrna/intern/rna_screen.cc`,
+- [ ] Undo every `fork: hr_update` edit in: `intern/cycles/CMakeLists.txt`, `source/blender/makesrna/intern/rna_screen.cc`,
   `source/blender/windowmanager/intern/wm_window.cc`.
 - [ ] Remove its rows in `scripts/startup/hr_features/registry.py`, `GLOSSARY.md` and `UPSTREAM.md`
   › Local changes.
 - [ ] Add a row to `docs/features/_removed.md` (`hr_update` in backticks, date, why; name the
-  deleted files `scripts/fork/hr.ps1`, `scripts/fork/setup.ps1`; list the commits without trailer
+  deleted files `scripts/fork/gpu_kernels.cmake`, `scripts/fork/gpu_kernels.py`, `scripts/fork/hr.ps1`, `scripts/fork/setup.ps1`; list the commits without trailer
   `04aab70a`, `0b861aa4`, `4ae2573c`, `64613f31`, `7077b8ce`, `7bb45b54`, `a41d80e1`, `dbc83729`,
   `e16218fc`, `e9bc6e25`), commit, then run `python3 scripts/fork/check_features.py`.
